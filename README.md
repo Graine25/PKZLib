@@ -12,7 +12,7 @@ BaseUtils is what powers the Goliath Engine's math, logic, and any algorithms im
 
 ## Building
 
-Header-only C++17, except `Graphics/XenosTexture.cpp` and `BaseUtils/BUPng.cpp`, which build into the
+Header-only C++17, except the code for textures and pictures, which builds into the
 `pkzlib_textures` library on the `thirdparty/textures` submodules (ReXGlue, libsquish, stb). zlib (`contrib/zlib`)
 is needed for the `.pkz` container.
 
@@ -52,6 +52,52 @@ RZAnimEdit::BuildPackage({shot.clip}, 900).WriteToFile("shot.pkz");
 
 In a blend tree of the engine, bones without a track show what is played below. So a clip of one arm goes over
 any pose of the body. Animations of cutscenes and cameras can be played, but not changed.
+
+## Making packages
+
+`pkztool make` turns a text file, the manifest, into a package. It needs no other program: it scales and compresses
+the pictures, lays out sheets and copies parts of other packages.
+
+```sh
+pkztool make icons.manifest icons.pkz --paks path/to/Data
+```
+
+One entry per line, `#` begins a comment. Files are looked for beside the manifest and then below `--paks`, and
+`.pak` also finds `.pkz`.
+
+```
+package 0x7EA Icons                      # number and name
+languages 1 2 5 3 4
+compress true
+
+strings menu.txt Menu lang=0x11          # NAME<TAB>text; the bits say which languages have it
+strings menu.fr.txt Menu lang=0x2 base=menu.txt       # what the file leaves out comes from base
+strings own.txt Texts achievements=achievements.toml prefix=ACH_   # a list that ReXGlue writes, then own.txt
+
+texture Logo png logo.png                # RGBA
+texture Wall png wall.png dxt1 mips=5 size=1024x1024
+texture Wall_N png wall_normal.png normal bump=0.4 mips=5          # from a usual normal map
+texture Wall_S png wall_shine.png dxt1 linear                      # data, not a colour
+texture Font dds font.dds nomips         # blocks as they are; also linear, normal and bump=
+texture Icons atlas 8 48 icons cell=64 last=secret.png             # 8 columns, icons/1.png and so on
+texture Key key up.png down.png 1024 256 16 240 dxt5               # two states in one texture
+texture Arrow from Main.pkz Menu_Arrow   # copies one
+
+buttons Sheet Cells IC_ buttons.txt art dxt5   # a sheet of buttons, see tools/pkztool_buttons.h
+font Title from Main.pkz TempusGothic atlas=Font
+textstyle Body from Main.pkz TCRWindow_Body
+window Card type=1 rect=0.25,0.25,0.5,0.5 texture=Logo
+windowgrid Row 1 6 step=0,0.15 type=0 parent=Card   # Row00 to Row05
+```
+
+For redrawn suits, `shine` learns from original suits how their colours shine, and `suit` makes all three textures of
+a suit from a colour picture and a normal map. The ear, which the art does not have, comes from the original:
+
+```
+shine BaseGameplay.pkz SMA_SMAmazingState00 SMA_SMAmazingState03
+suit Redrawn_State00 BaseGameplay.pkz SMA_SMAmazingState00 diffuse.png normal.png mips=5
+texture Redrawn_S dimred BaseGameplay.pkz SM99_Spiderman_S[Hi] diffuse.png gain=0.5 dxt1 linear
+```
 
 ## Title and platform layouts
 
