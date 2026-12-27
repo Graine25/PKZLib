@@ -53,6 +53,18 @@ RZAnimEdit::BuildPackage({shot.clip}, 900).WriteToFile("shot.pkz");
 In a blend tree of the engine, bones without a track show what is played below. So a clip of one arm goes over
 any pose of the body. Animations of cutscenes and cameras can be played, but not changed.
 
+## Models
+
+`pkzmodel` copies a model of a package into a new package, under a new name, with the materials, textures and skeleton
+that it needs. What a `--parent` has is left out, as the game loads that one anyway:
+
+```sh
+pkzmodel list BaseGameplay.pkz SpiderMan
+pkzmodel copy BaseGameplay.pkz SpiderManAmazingScarlet --as MySuit --parent BaseGameplay.pkz my_suit.pkz
+```
+
+`Resource/RZModelCopy.h` does the same in C++.
+
 ## Making packages
 
 `pkztool make` turns a text file, the manifest, into a package. It needs no other program: it scales and compresses
@@ -98,6 +110,22 @@ shine BaseGameplay.pkz SMA_SMAmazingState00 SMA_SMAmazingState03
 suit Redrawn_State00 BaseGameplay.pkz SMA_SMAmazingState00 diffuse.png normal.png mips=5
 texture Redrawn_S dimred BaseGameplay.pkz SM99_Spiderman_S[Hi] diffuse.png gain=0.5 dxt1 linear
 ```
+
+## Mods for reeot
+
+reeot, the PC version of Edge of Time, takes mods as a folder with a `mod.toml` and a `.pkz`. PKZLib makes everything in
+that `.pkz` that has the format of the game:
+
+| Part of a mod | Made with |
+| --- | --- |
+| the `.pkz` itself | `BUCompress` in `BaseUtils/BUDecompress.h`, the container |
+| animations | `pkzanim` |
+| models and suits | `pkzmodel`, `pkztool make` |
+| textures, fonts, texts and windows | `pkztool make` |
+| objects and triggers of a level | `Package/PKPackage.h` and `Package/PKChunkBuilders.h` |
+
+Two mods with their source: [Web Hang](https://github.com/Graine25/reeot-webhang), which has animations of its own, and
+[Cheats](https://github.com/Graine25/reeot-cheats).
 
 ## Title and platform layouts
 
