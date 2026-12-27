@@ -111,10 +111,10 @@ suit Redrawn_State00 BaseGameplay.pkz SMA_SMAmazingState00 diffuse.png normal.pn
 texture Redrawn_S dimred BaseGameplay.pkz SM99_Spiderman_S[Hi] diffuse.png gain=0.5 dxt1 linear
 ```
 
-## Mods for reeot
+## Mods for EdgeOfTimeRecomp's 2.0 update
 
-reeot, the PC version of Edge of Time, takes mods as a folder with a `mod.toml` and a `.pkz`. PKZLib makes everything in
-that `.pkz` that has the format of the game:
+EdgeOfTimeRecomp's 2.0 update takes mods as a folder with a `mod.toml` and a `.pkz`. PKZLib makes everything in that
+`.pkz` that has the format of the game:
 
 | Part of a mod | Made with |
 | --- | --- |
