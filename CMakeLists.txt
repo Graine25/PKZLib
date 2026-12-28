@@ -25,7 +25,9 @@ set(PKZLIB_TEXTURES "${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/textures")
 if(NOT EXISTS "${PKZLIB_TEXTURES}/rexglue/CMakeLists.txt")
     message(FATAL_ERROR "thirdparty/textures is empty: run `git submodule update --init` in PKZLib")
 endif()
-add_subdirectory("${PKZLIB_TEXTURES}/rexglue" EXCLUDE_FROM_ALL)
+if(NOT TARGET rexglue_textures)
+    add_subdirectory("${PKZLIB_TEXTURES}/rexglue" EXCLUDE_FROM_ALL)
+endif()
 
 set(PKZLIB_SQUISH "${PKZLIB_TEXTURES}/libsquish/lib/src")
 add_library(pkzlib_textures STATIC
@@ -59,6 +61,11 @@ add_library(pkzlib_animation STATIC
     Resource/RZAnimEdit.cpp
     Resource/RZModelCopy.cpp
     Resource/RZAnimScene.cpp
+    Resource/RZModelScene.cpp
+    Resource/detail/GltfFile.cpp
+    Resource/detail/GltfSkeleton.cpp
+    Resource/detail/ResourcePackage.cpp
+    Resource/detail/TriangleStrips.cpp
     Resource/RZCutscene.cpp
     Resource/RZGeometrySkin.cpp)
 target_include_directories(pkzlib_animation PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -73,6 +80,7 @@ add_library(pkzlib_resources STATIC
     Resource/RZEnvironment.cpp
     Resource/RZParamGraph.cpp
     Resource/ResourceLookup.cpp
+    Resource/RZModelFiles.cpp
     Resource/TextureUsage.cpp)
 target_include_directories(pkzlib_resources PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_features(pkzlib_resources PUBLIC cxx_std_17)
@@ -99,6 +107,8 @@ if(PKZLIB_BUILD_TOOLS)
     target_link_libraries(pkzanim PRIVATE pkzlib)
     add_executable(pkzmodel tools/pkzmodel.cpp)
     target_link_libraries(pkzmodel PRIVATE pkzlib)
+    add_executable(pkzrip tools/pkzrip.cpp)
+    target_link_libraries(pkzrip PRIVATE pkzlib)
 endif()
 
 if(PKZLIB_BUILD_TESTS)
@@ -134,6 +144,10 @@ if(PKZLIB_BUILD_TESTS)
     add_executable(pkzlib_animation_scene_test tests/animation_scene_test.cpp)
     target_link_libraries(pkzlib_animation_scene_test PRIVATE pkzlib)
     add_test(NAME pkzlib_animation_scene COMMAND pkzlib_animation_scene_test)
+
+    add_executable(pkzlib_model_files_test tests/model_files_test.cpp)
+    target_link_libraries(pkzlib_model_files_test PRIVATE pkzlib)
+    add_test(NAME pkzlib_model_files COMMAND pkzlib_model_files_test)
 
     add_executable(pkzlib_texture_io_test tests/texture_io_test.cpp)
     target_link_libraries(pkzlib_texture_io_test PRIVATE pkzlib)

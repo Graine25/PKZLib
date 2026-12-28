@@ -65,6 +65,28 @@ pkzmodel copy BaseGameplay.pkz SpiderManAmazingScarlet --as MySuit --parent Base
 
 `Resource/RZModelCopy.h` does the same in C++.
 
+`pkzrip` takes models apart into files that other programs edit, and builds a package from them again:
+
+```sh
+pkzrip rip BaseGameplay.pkz suits --skeleton SpiderManAmazing SpiderManAmazing SpiderMan2099   # into a new folder
+pkzrip build suits my_suits.pkz
+```
+
+| File | What it is |
+| --- | --- |
+| `<model>/<model>.glb` | mesh, bones, weights, UV maps and shapes, for Blender and others |
+| `<model>/<surface>.chunk` | a surface, with its values, the names of its textures and its shader containers |
+| `<model>/model.chunk`, `mesh.chunk` | the rest of the model, and its mesh as the package had it |
+| `textures/<texture>.dds`, `.chunk` | the picture with its mipmaps, and how the engine stores it |
+| `skeleton.chunk` | the bones that the models hang on |
+
+A `.chunk` is a part of the package just as it stands there. What nobody edited is built from it, byte for byte, and
+`rip` checks that before it is done. An edited `.glb` or `.dds` is packed anew: `build` cuts the mesh into parts of at
+most 59 bones, joins the triangles into strips and names every mesh and picture that is no longer as it was. Models
+with several levels of detail are not supported. Those are mostly objects of the levels.
+
+In C++, `Resource/RZModelFiles.h` has `Rip` and `Build`, and `Resource/RZModelScene.h` turns one model into glTF and back.
+
 ## Making packages
 
 `pkztool make` turns a text file, the manifest, into a package. It needs no other program: it scales and compresses
@@ -120,7 +142,7 @@ EdgeOfTimeRecomp's 2.0 update takes mods as a folder with a `mod.toml` and a `.p
 | --- | --- |
 | the `.pkz` itself | `BUCompress` in `BaseUtils/BUDecompress.h`, the container |
 | animations | `pkzanim` |
-| models and suits | `pkzmodel`, `pkztool make` |
+| models and suits | `pkzmodel`, `pkzrip`, `pkztool make` |
 | textures, fonts, texts and windows | `pkztool make` |
 | objects and triggers of a level | `Package/PKPackage.h` and `Package/PKChunkBuilders.h` |
 
