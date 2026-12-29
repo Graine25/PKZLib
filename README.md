@@ -25,6 +25,40 @@ out/pkzlib_selftest
 
 Consumers link the `pkzlib` INTERFACE target.
 
+## Packages and chunks
+
+A package is a tree of chunks. `insert` puts one into a package or into another chunk, and `last` is the one that was
+put in last, so the next one can go into that:
+
+```cpp
+#include "Package/PKChunkBuilders.h"
+using namespace PKChunkBuilders;
+
+PKPackage game = PKPackage();
+game.ReadFromFile("BaseGameplay.pkz");
+
+PKPackage pak = PKPackage();
+pak.insert(PackageRoot(900, "MyPackage"));
+pak.last().insert(EmptyLibrary(Gen_TextureLibrary, 2));
+pak.last().last().insert(Take(game, kCMResourceType_Texture, "SM99_Spiderman_D"));
+
+Link(pak);
+pak.WriteToFile("my_package.pkz", true);
+```
+
+| Function | What it does |
+| --- | --- |
+| `Take` | gives a resource of a package as one chunk, with its data inside |
+| `CMChunk::WriteToFile`, `ReadFromFile` | keep a chunk in a file |
+| `Link` | the last step before a package is written: it puts the data where the engine looks for it |
+
+A package that was read can get more chunks as well. Its libraries stand in the middle, so look for the one you want:
+
+```cpp
+game.last().FindChild(Gen_TextureLibrary)->insert(Take(other, kCMResourceType_Texture, "SM99_Spiderman_D"));
+Link(game);
+```
+
 ## Animations
 
 `Resource/RZHAnim.h` plays the skeletal animations (HAnim) of a package. `Resource/RZAnimEdit.h` changes them and
@@ -68,7 +102,7 @@ pkzmodel copy BaseGameplay.pkz SpiderManAmazingScarlet --as MySuit --parent Base
 `pkzrip` takes models apart into files that other programs edit, and builds a package from them again:
 
 ```sh
-pkzrip rip BaseGameplay.pkz suits --skeleton SpiderManAmazing SpiderManAmazing SpiderMan2099   # into a new folder
+pkzrip rip BaseGameplay.pkz suits --skeleton SpiderManAmazing SpiderManAmazing SpiderMan2099
 pkzrip build suits my_suits.pkz
 ```
 
@@ -80,12 +114,14 @@ pkzrip build suits my_suits.pkz
 | `textures/<texture>.dds`, `.chunk` | the picture with its mipmaps, and how the engine stores it |
 | `skeleton.chunk` | the bones that the models hang on |
 
-A `.chunk` is a part of the package just as it stands there. What nobody edited is built from it, byte for byte, and
-`rip` checks that before it is done. An edited `.glb` or `.dds` is packed anew: `build` cuts the mesh into parts of at
-most 59 bones, joins the triangles into strips and names every mesh and picture that is no longer as it was. Models
-with several levels of detail are not supported. Those are mostly objects of the levels.
+A `.chunk` is a part of the package just as it stands there. What nobody edited is built from it, byte for byte. An
+edited `.glb` or `.dds` is packed anew: `build` cuts the mesh into parts of at most 59 bones, joins the triangles into
+strips and names every mesh and picture that is no longer as it was. `rip` leaves files that are there as they are, so
+delete one to get the original back. Models with several levels of detail are not supported. Those are mostly objects of
+the levels.
 
-In C++, `Resource/RZModelFiles.h` has `Rip` and `Build`, and `Resource/RZModelScene.h` turns one model into glTF and back.
+In C++, `Resource/RZModelFiles.h` has `Rip` and `Build`. `LoadTextures` and `LoadModels` give the files as chunks, for a
+package that you put together yourself. `Resource/RZModelScene.h` turns one model into glTF and back.
 
 ## Making packages
 
