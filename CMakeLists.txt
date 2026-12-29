@@ -78,13 +78,14 @@ add_library(pkzlib_resources STATIC
     Geo/MaterialLayers.cpp
     Resource/RZEffects.cpp
     Resource/RZEnvironment.cpp
+    Resource/RZModelPicture.cpp
     Resource/RZParamGraph.cpp
     Resource/ResourceLookup.cpp
     Resource/RZModelFiles.cpp
     Resource/TextureUsage.cpp)
 target_include_directories(pkzlib_resources PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_features(pkzlib_resources PUBLIC cxx_std_17)
-target_link_libraries(pkzlib_resources PRIVATE zlibstatic)
+target_link_libraries(pkzlib_resources PRIVATE zlibstatic pkzlib_textures)
 target_link_libraries(pkzlib_animation PRIVATE pkzlib_resources)
 
 add_library(pkzlib INTERFACE)
@@ -156,6 +157,10 @@ if(PKZLIB_BUILD_TESTS)
     add_executable(pkzlib_environment_test tests/environment_test.cpp)
     target_link_libraries(pkzlib_environment_test PRIVATE pkzlib)
     add_test(NAME pkzlib_environment COMMAND pkzlib_environment_test)
+
+    add_executable(pkzlib_model_picture_test tests/model_picture_test.cpp)
+    target_link_libraries(pkzlib_model_picture_test PRIVATE pkzlib)
+    add_test(NAME pkzlib_model_picture COMMAND pkzlib_model_picture_test)
 
     add_executable(pkzlib_pc_texture_test tests/pc_texture_test.cpp)
     target_link_libraries(pkzlib_pc_texture_test PRIVATE pkzlib)
