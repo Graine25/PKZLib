@@ -873,6 +873,33 @@ void RZAnimEdit::TurnBone(uint32_t boneCRC, const ANValue& axis, float fromDegre
     }
 }
 
+void RZAnimEdit::PlaceInWorld(const RZHierarchy& skeleton, const ANValue& place, float degrees)
+{
+    const auto move = [&](ANValue& at)
+    {
+        for (size_t i = 0; i < 3; ++i)
+            at[i] += place[i];
+    };
+    for (const RZHierarchy::Bone& bone : skeleton.bones)
+    {
+        if (bone.parent < skeleton.bones.size())
+            continue;
+        TurnBone(skeleton, bone.crc, {0, 1, 0, 0}, degrees, degrees);
+        const auto track = std::find_if(clip.tracks.begin(), clip.tracks.end(),
+                                        [&](const RZHAnim::Track& own) { return own.boneCRC == bone.crc; });
+        for (Segment& key : track->translation)
+        {
+            move(key.from);
+            move(key.to);
+        }
+    }
+    for (Bounds& sphere : bounds)
+    {
+        move(sphere.from);
+        move(sphere.to);
+    }
+}
+
 void RZAnimEdit::Cut(float start, float end)
 {
     const float interval = clip.info.interval;

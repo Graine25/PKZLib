@@ -70,6 +70,8 @@ public:
     void TurnBone(const RZHierarchy& skeleton, uint32_t boneCRC, const ANValue& axis, float fromDegrees,
                   float toDegrees);
     void TurnBone(uint32_t boneCRC, const ANValue& axis, float fromDegrees, float toDegrees);
+    // Takes everything to another place, turned around the vertical axis. In a cutscene that is a place of the world.
+    void PlaceInWorld(const RZHierarchy& skeleton, const ANValue& place, float degrees);
     // Keeps the part between two times, which begins at 0 after that. Drops events outside of it.
     void Cut(float start, float end);
     // Gives a bone these values, one for each frame from 0 to the end, with as few keys as they need.
