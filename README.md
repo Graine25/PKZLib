@@ -39,8 +39,9 @@ game.ReadFromFile("BaseGameplay.pkz");
 
 PKPackage pak = PKPackage();
 pak.insert(PackageRoot(900, "MyPackage"));
-pak.last().insert(EmptyLibrary(Gen_TextureLibrary, 2));
-pak.last().last().insert(Take(game, kCMResourceType_Texture, "SM99_Spiderman_D"));
+Library(pak, Gen_TextureLibrary).insert(Take(game, kCMResourceType_Texture, "SM99_Spiderman_D"));
+Library(pak, Gen_TextureLibrary).insert(RZTexture::FromFile("MyPicture_D.png").Build());
+Library(pak, Gen_BinaryDataLibrary).insert(RZBinaryData::FromFile("my_folder", "notes.txt").Build());
 
 Link(pak);
 pak.WriteToFile("my_package.pkz", true);
@@ -48,14 +49,18 @@ pak.WriteToFile("my_package.pkz", true);
 
 | Function | What it does |
 | --- | --- |
+| `PackageRoot` | the first chunk, with the header and the libraries that every package of the game has |
+| `Library` | the library for a kind of resource. One that is not there yet gets the place that it has in the game |
 | `Take` | gives a resource of a package as one chunk, with its data inside |
+| `Build` of `RZTexture`, `RZAnimEdit` and `RZBinaryData` | the same for a new one, from a picture, an animation or any other file |
 | `CMChunk::WriteToFile`, `ReadFromFile` | keep a chunk in a file |
 | `Link` | the last step before a package is written: it puts the data where the engine looks for it |
 
-A package that was read can get more chunks as well. Its libraries stand in the middle, so look for the one you want:
+So the package looks like one of the game, also in [PKZ GUI](https://github.com/Graine25/pkzgui). A package that was read
+can get more resources in the same way:
 
 ```cpp
-game.last().FindChild(Gen_TextureLibrary)->insert(Take(other, kCMResourceType_Texture, "SM99_Spiderman_D"));
+Library(game, Gen_TextureLibrary).insert(Take(other, kCMResourceType_Texture, "SM99_Spiderman_D"));
 Link(game);
 ```
 
@@ -171,19 +176,18 @@ texture Redrawn_S dimred BaseGameplay.pkz SM99_Spiderman_S[Hi] diffuse.png gain=
 
 ## Mods for EdgeOfTimeRecomp's 2.0 update
 
-EdgeOfTimeRecomp's 2.0 update takes mods as a folder with a `mod.toml` and a `.pkz`. PKZLib makes everything in that
-`.pkz` that has the format of the game:
+EdgeOfTimeRecomp's 2.0 update takes mods as a folder with a `mod.toml` and a `.pkz`. The `.pkz` is a package like those of
+the game, with `reeot_pack` as the third argument of `PackageRoot`:
 
-| Part of a mod | Made with |
-| --- | --- |
-| the `.pkz` itself | `BUCompress` in `BaseUtils/BUDecompress.h`, the container |
-| animations | `pkzanim` |
-| models and suits | `pkzmodel`, `pkzrip`, `pkztool make` |
-| textures, fonts, texts and windows | `pkztool make` |
-| objects and triggers of a level | `Package/PKPackage.h` and `Package/PKChunkBuilders.h` |
+| Part of a mod | Library | Made with |
+| --- | --- | --- |
+| pictures | `Gen_TextureLibrary` | `RZTexture::FromFile` |
+| models and their bones | `Gen_GeometryLibrary`, `Gen_HierarchyLibrary` | `RZModelFiles`, or `Take` |
+| animations | `Gen_HAnimLibrary`, `Gen_AnimCueLibrary` | `RZAnimScene` and `RZAnimEdit` |
+| code, shaders and everything else | `Gen_BinaryDataLibrary` | `RZBinaryData::FromFile` |
 
 Two mods with their source: [Web Hang](https://github.com/Graine25/reeot-webhang), which has animations of its own, and
-[Cheats](https://github.com/Graine25/reeot-cheats).
+[Beyond](https://github.com/Graine25/reeot-beyond), which has models, textures and a shader.
 
 ## Title and platform layouts
 
