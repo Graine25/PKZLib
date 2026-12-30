@@ -68,6 +68,8 @@ add_library(pkzlib_animation STATIC
     Resource/detail/ResourcePackage.cpp
     Resource/detail/TriangleStrips.cpp
     Resource/RZCutscene.cpp
+    Resource/RZCutsceneEdit.cpp
+    Resource/RZCameraPath.cpp
     Resource/RZGeometrySkin.cpp)
 target_include_directories(pkzlib_animation PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_features(pkzlib_animation PUBLIC cxx_std_17)
@@ -149,6 +151,10 @@ if(PKZLIB_BUILD_TESTS)
     add_executable(pkzlib_animation_edit_test tests/animation_edit_test.cpp)
     target_link_libraries(pkzlib_animation_edit_test PRIVATE pkzlib)
     add_test(NAME pkzlib_animation_edit COMMAND pkzlib_animation_edit_test)
+
+    add_executable(pkzlib_cutscene_edit_test tests/cutscene_edit_test.cpp)
+    target_link_libraries(pkzlib_cutscene_edit_test PRIVATE pkzlib)
+    add_test(NAME pkzlib_cutscene_edit COMMAND pkzlib_cutscene_edit_test)
 
     add_executable(pkzlib_animation_scene_test tests/animation_scene_test.cpp)
     target_link_libraries(pkzlib_animation_scene_test PRIVATE pkzlib)

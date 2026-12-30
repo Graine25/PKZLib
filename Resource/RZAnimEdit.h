@@ -77,11 +77,13 @@ public:
 
     // Both halves of the resource, big or little endian as it was loaded. The first belongs into the library
     // 0x6, the second is the data at that offset of the package.
-    CMChunk BuildResource(uint64_t dataOffset) const;
-    CMChunk BuildPostLoad(uint64_t dataOffset) const;
+    // Without its keys for an actor of a cutscene, which has them itself.
+    CMChunk BuildResource(uint64_t dataOffset, bool hasKeys = true) const;
+    CMChunk BuildPostLoad(uint64_t dataOffset, bool hasKeys = true) const;
     CMChunk BuildKeyframes() const;
     // Both halves as one chunk for insert() into Gen_HAnimLibrary, see PKChunkBuilders::Link.
     CMChunk Build() const;
+    CMChunk BuildForCutscene() const;
     // The cue of the same name to play it by, for Gen_AnimCueLibrary.
     CMChunk BuildCue() const;
 

@@ -1073,7 +1073,7 @@ uint32_t RZAnimEdit::PostLoadCRC(const CMChunk& post) const
     return sum >> 24 | (sum >> 8 & 0xFF00) | (sum << 8 & 0xFF0000) | sum << 24;
 }
 
-CMChunk RZAnimEdit::BuildPostLoad(uint64_t dataOffset) const
+CMChunk RZAnimEdit::BuildPostLoad(uint64_t dataOffset, bool hasKeys) const
 {
     if (clip.tracks.empty() || clip.tracks.size() > 255 || clip.morphTracks.size() > 255)
         throw std::runtime_error("An animation needs 1 to 255 bones.");
@@ -1129,11 +1129,12 @@ CMChunk RZAnimEdit::BuildPostLoad(uint64_t dataOffset) const
         table.Append<uint32_t>(index++);
     }
     post.AddChild(std::move(table));
-    post.AddChild(BuildKeyframes());
+    if (hasKeys)
+        post.AddChild(BuildKeyframes());
     // The game makes room for a row for each frame, and then reads all that is there.
     constexpr size_t kBlendRow = 24;
     const size_t frames = size_t(clip.info.duration / clip.info.interval + .5f) + 1;
-    if (!blendInfo.empty() && blendInfo.size() % (kBlendRow * frames) == 0)
+    if (hasKeys && !blendInfo.empty() && blendInfo.size() % (kBlendRow * frames) == 0)
     {
         CMChunk blend = leaf(HAnim_BlendInfo, 1);
         blend.data = blendInfo;
@@ -1146,11 +1147,11 @@ CMChunk RZAnimEdit::BuildPostLoad(uint64_t dataOffset) const
     return post;
 }
 
-CMChunk RZAnimEdit::BuildResource(uint64_t dataOffset) const
+CMChunk RZAnimEdit::BuildResource(uint64_t dataOffset, bool hasKeys) const
 {
     CMChunk out = CMChunk::Container(GenSub_Resource, 1);
     out.isLittleEndian = littleEndian;
-    out.AddChild(*BuildPostLoad(dataOffset).FindChild(GenSub_ResourceHeader));
+    out.AddChild(*BuildPostLoad(dataOffset, hasKeys).FindChild(GenSub_ResourceHeader));
     if (!references.empty())
     {
         CMChunk list = CMChunk::Leaf(GenSub_RefResourceArray, 1, {});
@@ -1210,6 +1211,11 @@ CMChunk RZAnimEdit::BuildResource(uint64_t dataOffset) const
 CMChunk RZAnimEdit::Build() const
 {
     return PKChunkBuilders::Join(BuildResource(0), BuildPostLoad(0));
+}
+
+CMChunk RZAnimEdit::BuildForCutscene() const
+{
+    return PKChunkBuilders::Join(BuildResource(0, false), BuildPostLoad(0, false));
 }
 
 CMChunk RZAnimEdit::BuildCue() const

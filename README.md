@@ -90,7 +90,28 @@ RZAnimEdit::BuildPackage({shot.clip}, 900).WriteToFile("shot.pkz");
 ```
 
 In a blend tree of the engine, bones without a track show what is played below. So a clip of one arm goes over
-any pose of the body. Animations of cutscenes and cameras can be played, but not changed.
+any pose of the body.
+
+### Cutscenes
+
+`RZCutscene::Load` reads a cutscene: who is in it, the sounds, and the animation of each actor, also of the camera.
+`Resource/RZCutsceneEdit.h` makes a new one, and `Resource/RZCameraPath.h` the animation of its camera from a few keys:
+
+```cpp
+RZCameraPath path;
+path.keys = {{0, {0, 2, -6}, {0, 1, 0}, 60}, {5, {0, 2, -3}, {0, 1, 0}, 40}}; // time, place, target, angle
+
+RZCutsceneEdit scene;
+scene.name = "MyScene";
+scene.length = 5;
+scene.actors.push_back({RZCameraPath::Object(), path.Build("MyScene#Camera", scene.length)});
+
+for (const CMChunk& animation : scene.BuildAnimations())
+    Library(package, Gen_HAnimLibrary).insert(animation);
+Library(package, Gen_CutSceneLibrary).insert(scene.Build());
+```
+
+An object of the class `CutscenePlayer` plays it in the game.
 
 ## Models
 
@@ -184,6 +205,7 @@ the game, with `reeot_pack` as the third argument of `PackageRoot`:
 | pictures | `Gen_TextureLibrary` | `RZTexture::FromFile` |
 | models and their bones | `Gen_GeometryLibrary`, `Gen_HierarchyLibrary` | `RZModelFiles`, or `Take` |
 | animations | `Gen_HAnimLibrary`, `Gen_AnimCueLibrary` | `RZAnimScene` and `RZAnimEdit` |
+| cutscenes | `Gen_CutSceneLibrary` | `RZCutscene`, `RZCutsceneEdit` and `RZCameraPath` |
 | code, shaders and everything else | `Gen_BinaryDataLibrary` | `RZBinaryData::FromFile` |
 
 Two mods with their source: [Web Hang](https://github.com/Graine25/reeot-webhang), which has animations of its own, and

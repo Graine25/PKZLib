@@ -16,7 +16,7 @@ RZCutscene RZCutscene::Load(const PKPackage& package, const CMChunk& resource,
     const auto* body = resource.FindChild(CutScene);
     const auto* header = body ? body->FindChild(CutScene_Header) : nullptr;
     const auto* actorData = body ? body->FindChild(CutScene_Data) : nullptr;
-    if (!rawHeader || !header || !actorData || !resource.HasWideLength() || resource.isLittleEndian ||
+    if (!rawHeader || !header || !actorData || resource.isLittleEndian ||
         header->version != CutsceneLayout::kHeaderVersion || actorData->version != CutsceneLayout::kActorsVersion)
         throw std::runtime_error("Unsupported Xbox 360 cutscene layout.");
 
@@ -64,11 +64,18 @@ RZCutscene RZCutscene::Load(const PKPackage& package, const CMChunk& resource,
 
     Reader streams(streamTable->data, false);
     const uint32_t streamCount = streams.U32();
-    if (streamCount != (streams.limit - streams.at) / CutsceneLayout::kStreamEntrySize ||
-        (streams.limit - streams.at) % CutsceneLayout::kStreamEntrySize)
+    // In Edge of Time the last entry has no flags. It is always for sound.
+    const size_t streamBytes = streams.limit - streams.at;
+    const bool isShort = !resource.HasWideLength() && streamBytes + 4 == streamCount * CutsceneLayout::kStreamEntrySize;
+    if (!isShort && (streamCount != streamBytes / CutsceneLayout::kStreamEntrySize ||
+                     streamBytes % CutsceneLayout::kStreamEntrySize))
         throw std::runtime_error("Invalid cutscene stream table.");
     for (uint32_t i = 0; i < streamCount; ++i)
-        scene.streams.push_back({streams.F32(), streams.F32(), streams.U32(), streams.U32()});
+    {
+        StreamEntry entry{streams.F32(), streams.F32(), streams.U32(), 0};
+        entry.flags = isShort && i + 1 == streamCount ? 0 : streams.U32();
+        scene.streams.push_back(entry);
+    }
 
     const auto* firstKeys = post->FindChild(HAnim_Resource);
     for (const StreamEntry& entry : scene.streams)

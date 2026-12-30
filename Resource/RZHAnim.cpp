@@ -199,7 +199,7 @@ void Decode(RZHAnim& clip, const CMChunk& chunk, bool little, float byteRange)
             ReadChannel(r, track.rotation, bits, ChannelKind::Rotation, time, clip.info.interval, byteRange);
         }
         r.Align(4);
-        if (morphs && !clip.morphTracks.empty() && chunk.version == 3 && chunk.HasWideLength() && !little)
+        if (morphs && !clip.morphTracks.empty() && chunk.version == 3 && !little)
         {
             constexpr float unit = PKZFormat::TASM2::Xbox360::CutsceneLayout::kMorphWeightUnit;
             for (uint8_t i = 0; i < morphs; ++i)
