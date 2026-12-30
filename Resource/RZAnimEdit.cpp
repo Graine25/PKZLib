@@ -538,10 +538,10 @@ void SkipTrack(Reader& r)
 }
 } // namespace
 
-RZAnimEdit RZAnimEdit::Load(const PKPackage& package, const CMChunk& resource)
+RZAnimEdit RZAnimEdit::Load(const PKPackage& package, const CMChunk& resource, const RZHAnim* actor)
 {
     RZAnimEdit edit;
-    edit.clip = RZHAnim::Load(package, resource);
+    edit.clip = actor ? *actor : RZHAnim::Load(package, resource);
     const CMChunkResourceHeader header(*resource.FindChild(GenSub_ResourceHeader));
     if (header.bWideOffset || header.version != 5)
         throw std::runtime_error("Only animations of Edge of Time can be changed.");
@@ -568,7 +568,7 @@ RZAnimEdit RZAnimEdit::Load(const PKPackage& package, const CMChunk& resource)
         {
         case HAnim_Events: edit.ReadEvents(child); break;
         case HAnim_MorphCRC:
-            for (uint32_t i = 0; i < info.morphCount; ++i)
+            for (uint32_t i = 0; i < info.morphCount && !actor; ++i)
             {
                 const uint32_t crc = r.U32();
                 if (r.U32() != i)
@@ -583,7 +583,7 @@ RZAnimEdit RZAnimEdit::Load(const PKPackage& package, const CMChunk& resource)
         case HAnim_BlendInfo: edit.blendInfo = child.data; break;
         }
     }
-    if (buffers != 1)
+    if (buffers != (actor ? 0 : 1))
         throw std::runtime_error("Only animations with one keyframe buffer can be changed.");
     return edit;
 }

@@ -2,8 +2,10 @@
 #include "../Resource/RZCameraPath.h"
 #include "../Resource/RZCutscene.h"
 #include "../Resource/RZCutsceneEdit.h"
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <functional>
 #include <stdexcept>
 
@@ -53,6 +55,118 @@ ANValue At(const std::vector<RZHAnim::Segment>& keys, float time)
     for (int i = 0; i < 4; ++i)
         value[i] = key.from[i] + (key.to[i] - key.from[i]) * t;
     return value;
+}
+
+const std::vector<RZHAnim::Segment>& Places(const RZAnimEdit& camera)
+{
+    const uint32_t bone = RZCutsceneEdit::Name("Char_Camera");
+    return std::find_if(camera.clip.tracks.begin(), camera.clip.tracks.end(),
+                        [&](const RZHAnim::Track& track) { return track.boneCRC == bone; })
+        ->translation;
+}
+
+enum Curve
+{
+    kAngle,
+    kBlur,
+    kNearest,
+    kFocus,
+    kFarthest
+};
+// What the game has for a curve of the lens at a time.
+float Lens(const RZAnimEdit& camera, Curve curve, float time)
+{
+    const std::vector<uint8_t>* bytes = nullptr;
+    for (const auto& [start, curves] : camera.camera)
+        if (start <= time + 1e-4f)
+            bytes = &curves;
+    const auto number = [&](size_t index)
+    {
+        uint32_t bits = 0;
+        for (size_t i = 0; i < 4; ++i)
+            bits = bits << 8 | bytes->at(4 + 12 * curve + 4 * index + i);
+        float value;
+        std::memcpy(&value, &bits, sizeof(value));
+        return value;
+    };
+    return number(2) > time + 1e-4f ? number(0) : number(1);
+}
+
+RZCameraPath MakeDepths(const std::vector<std::array<float, 3>>& depths)
+{
+    RZCameraPath path;
+    for (const std::array<float, 3>& depth : depths)
+    {
+        RZCameraPath::Key key{float(path.keys.size()), {0, 0, float(path.keys.size())}, {0, 0, 9}};
+        key.nearest = depth[0];
+        key.focus = depth[1];
+        key.farthest = depth[2];
+        path.keys.push_back(key);
+    }
+    return path;
+}
+
+void TestDepth()
+{
+    constexpr std::array<float, 3> kNone{}, kNear{2, 5, 30}, kFar{4, 8, 60};
+    const auto everyFrameHas = [](const RZAnimEdit& camera, uint8_t curves)
+    {
+        return std::all_of(camera.camera.begin(), camera.camera.end(),
+                           [&](const auto& frame) { return frame.second.at(3) == curves; });
+    };
+    Check(everyFrameHas(MakeDepths({kNone, kNone}).Build("a", 1), 1), "only the angle without a depth");
+
+    // The game keeps a curve that a frame leaves out.
+    RZCameraPath path = MakeDepths({kNear, kNone, kNone, kFar, kNone});
+    path.keys.back().isCut = true;
+    const RZAnimEdit camera = path.Build("a", 5);
+    Check(everyFrameHas(camera, 0x1F), "all curves in every frame");
+    Check(Near(Lens(camera, kBlur, 0), .75f) && Near(Lens(camera, kFocus, 0), 5), "the depth of a key");
+    const float half = Lens(camera, kBlur, .5f);
+    Check(half > .1f && half < .7f && Near(Lens(camera, kFocus, .5f), 5), "only the blur goes away");
+    Check(Lens(camera, kBlur, 1) == 0 && Lens(camera, kBlur, 1.5f) == 0 && Lens(camera, kBlur, 2) == 0, "no blur");
+    Check(Lens(camera, kBlur, 2.5f) > .1f && Near(Lens(camera, kFarthest, 3), 60), "the next depth");
+    Check(Near(Lens(camera, kBlur, 3.9f), .75f) && Lens(camera, kBlur, 4) == 0 && Lens(camera, kBlur, 5) == 0,
+          "a cut to a key without a depth");
+    for (int step = 0; step <= 150; ++step)
+    {
+        const float time = step / 30.f, blur = Lens(camera, kBlur, time);
+        Check(blur >= 0 && blur <= .75f && Lens(camera, kNearest, time) >= 2 && Lens(camera, kFarthest, time) >= 30,
+              "the lens after " + std::to_string(time) + " s");
+    }
+
+    const RZAnimEdit later = MakeDepths({kNone, kFar}).Build("a", 1);
+    Check(everyFrameHas(later, 0x1F) && Lens(later, kBlur, 0) == 0 && Near(Lens(later, kFocus, 0), 8) &&
+              Near(Lens(later, kBlur, 1), .75f),
+          "a depth that comes later");
+}
+
+// Between two frames of the animation, the game must not show a place between two shots.
+void TestCut()
+{
+    for (const float cut : {3.f, 3.01f, 3.02f, 2.55f, 2.04f})
+    {
+        RZCameraPath path = MakePath();
+        path.keys[2].time = cut;
+        const RZAnimEdit camera = path.Build("a", 4);
+        const float start = std::lround(cut / (1 / 30.f)) / 30.f;
+        for (int step = 0; step < 480; ++step)
+        {
+            const float time = step / 120.f;
+            const bool isNew = time > start - 1e-3f;
+            const std::string when = std::to_string(cut) + " after " + std::to_string(time) + " s";
+            Check(Near(At(Places(camera), time)[1], isNew ? 5 : 2), "the place at a cut at " + when);
+            if (time > 2)
+                Check(Near(Lens(camera, kAngle, time), Lens(camera, kAngle, isNew ? 4 : 2)),
+                      "the lens at a cut at " + when);
+        }
+    }
+    // Two keys that are nearer than a frame
+    RZCameraPath path = MakePath();
+    path.keys[1].time = 3.005f;
+    path.keys[2].time = 3.01f;
+    const RZAnimEdit camera = path.Build("a", 4);
+    Check(Near(At(Places(camera), 2.99f)[1], 2) && Near(At(Places(camera), 3)[1], 5), "a key right before a cut");
 }
 
 void TestPath()
@@ -125,6 +239,15 @@ void TestScene()
     Check(Near(std::abs(ahead[3]), 1), "it looks along z");
     Check(Near(left[1], .7071f) && Near(left[3], .7071f), "it looks along x");
 
+    // The animation of an actor, with the keys that are in the scene
+    const CMChunk* const own = FindResource(read, [](const CMChunkResourceHeader& header)
+                                            { return header.GetCRC() == RZCutsceneEdit::Name("TestScene#Prop"); });
+    CheckFails([&] { RZAnimEdit::Load(read, *own); }, "an actor without its scene");
+    const RZAnimEdit taken = RZAnimEdit::Load(read, *own, &*back.actors[1].animation);
+    Check(taken.clip.name == "TestScene#Prop" && taken.clip.tracks.size() == 10 &&
+              Near(At(Places(taken), 1)[2], path.At(1).place.z),
+          "the animation of an actor");
+
     // The pose for a scene that somebody skips, and the parameters with the list of one actor
     const CMChunk* data = DataOf(read, CMChunkResourceHeader(*record->FindChild(GenSub_ResourceHeader)));
     Check(data->FindChildren(HAnim_Skip).size() == 2 && data->FindChildren(HAnim_Resource).size() == 2, "the halves");
@@ -144,6 +267,8 @@ int main()
     try
     {
         TestPath();
+        TestDepth();
+        TestCut();
         TestScene();
         std::puts("cutscene edit: all good");
         return 0;

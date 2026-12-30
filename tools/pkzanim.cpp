@@ -14,6 +14,7 @@
 
 #include "../BaseUtils/BUCRC.h"
 #include "../Resource/RZAnimScene.h"
+#include "../Resource/RZCutscene.h"
 #include "../Resource/RZGeometrySkin.h"
 
 namespace
@@ -24,7 +25,7 @@ constexpr const char* kUsage =
     "  list <in.pkz> [filter]                    the clips of a package\n"
     "  bones <in.pkz> [filter]                   the skeletons and their bones\n"
     "  bodies <in.pkz> [filter]                  the models that --body can take\n"
-    "  export <in.pkz> <clip> <out.glb>          one clip, with <out>.anim.json beside it\n"
+    "  export <in.pkz> <clip> <out.glb>          one clip, with <out>.anim.json beside it. Actors of cutscenes too\n"
     "  export-all <in.pkz> <folder> [filter]     every clip, a file for each\n"
     "      --rig <pkz>             where the skeleton is. Default: the package, then BaseGameplay.pkz beside it\n"
     "      --body <pkz> <model>    shows this model, else simple bones\n"
@@ -263,10 +264,18 @@ private:
         const PKPackage& package = Open(path);
         if (!isAll)
         {
-            RZAnimScene scene;
-            scene.clip = RZAnimEdit::Load(package, FindResource(package, kCMResourceType_HAnim, clip));
-            Save(scene, out);
-            Report(out, scene.clip);
+            const uint32_t wanted = FindResource(package, kCMResourceType_HAnim, clip);
+            std::optional<RZAnimScene> scene;
+            ForEachResource(package, kCMResourceType_HAnim, "",
+                            [&](const CMChunk& chunk, const CMChunkResourceHeader& header)
+                            {
+                                if (header.GetCRC() == wanted && !scene)
+                                    scene.emplace().clip = LoadClip(package, chunk, header);
+                            });
+            if (!scene)
+                throw std::runtime_error("the package does not have the clip " + clip);
+            Save(*scene, out);
+            Report(out, scene->clip);
             return 0;
         }
         std::filesystem::create_directories(std::filesystem::u8path(out));
@@ -286,7 +295,7 @@ private:
                 try
                 {
                     RZAnimScene scene;
-                    scene.clip = RZAnimEdit::Load(package, chunk);
+                    scene.clip = LoadClip(package, chunk, header);
                     Save(scene, (std::filesystem::u8path(out) / std::filesystem::u8path(name + ".glb")).u8string());
                     ++written;
                 }
@@ -298,6 +307,25 @@ private:
             });
         std::printf("%zu clips in %s, %zu could not be exported\n", written, out.c_str(), failed);
         return written ? 0 : 1;
+    }
+
+    // The keys of an actor are in its cutscene.
+    RZAnimEdit LoadClip(const PKPackage& package, const CMChunk& chunk, const CMChunkResourceHeader& header)
+    {
+        const CMChunk* const data = package.FindRootAtOffset(header.GetDataOffset());
+        if (!data || data->FindChild(HAnim_Resource))
+            return RZAnimEdit::Load(package, chunk);
+        if (actors.empty())
+            ForEachResource(package, kCMResourceType_CutScene, "",
+                            [&](const CMChunk& cutscene, const CMChunkResourceHeader&)
+                            {
+                                RZCutscene scene = RZCutscene::Load(package, cutscene);
+                                for (RZCutscene::Actor& actor : scene.actors)
+                                    if (actor.animation)
+                                        actors.emplace(actor.animationCRC, std::move(*actor.animation));
+                            });
+        const auto actor = actors.find(header.GetCRC());
+        return RZAnimEdit::Load(package, chunk, actor != actors.end() ? &actor->second : nullptr);
     }
 
     // Some clips name a skeleton that no package has. Any other with all of their bones is as good.
@@ -550,6 +578,7 @@ private:
 
     const bool isLittle;
     std::map<std::string, PKPackage> packages;
+    std::map<uint32_t, RZHAnim> actors;                       // of the cutscenes, by the CRC of their clip
     std::vector<std::pair<uint32_t, const CMChunk*>> chunks;  // skeletons
     std::vector<std::pair<RZAnimScene::Mesh, uint32_t>> body; // and how many bones it needs
 };

@@ -18,6 +18,7 @@ public:
         bool isCut = false; // jumps here from the one before
         // What is sharp, in meters from the camera: from, best and to. Without a last one, everything is.
         float nearest = 0, focus = 0, farthest = 0;
+        float blur = .75f; // how strong the blur of all the rest is, 0 to 1
     };
 
     std::vector<Key> keys; // by time

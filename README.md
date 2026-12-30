@@ -95,6 +95,7 @@ any pose of the body.
 ### Cutscenes
 
 `RZCutscene::Load` reads a cutscene: who is in it, the sounds, and the animation of each actor, also of the camera.
+`pkzanim export` turns that of a character or a thing into glTF.
 `Resource/RZCutsceneEdit.h` makes a new one, and `Resource/RZCameraPath.h` the animation of its camera from a few keys:
 
 ```cpp

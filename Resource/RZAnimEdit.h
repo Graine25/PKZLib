@@ -50,7 +50,8 @@ public:
     std::vector<std::pair<float, std::vector<uint8_t>>> camera;
     std::vector<uint8_t> blendInfo;
 
-    static RZAnimEdit Load(const PKPackage& package, const CMChunk& resource);
+    // An actor of a cutscene has its keys in there and none in its animation, so it needs what RZCutscene has loaded.
+    static RZAnimEdit Load(const PKPackage& package, const CMChunk& resource, const RZHAnim* actor = nullptr);
     // Looks for a CRC in all animation libraries. Throws when it is not there.
     static RZAnimEdit Load(const PKPackage& package, uint32_t crc);
     // Every clip of a package. Throws if one of them can not be changed.

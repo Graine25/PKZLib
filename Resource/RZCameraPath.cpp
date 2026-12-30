@@ -31,19 +31,44 @@ const Bone kStillBones[] = {
 };
 constexpr const char* kMovingBone = "Char_Camera";
 
+// The game blends between two pictures of the animation, so a cut has to be on one of them.
+uint32_t ToStep(float time) { return static_cast<uint32_t>(std::lround(time / kInterval)); }
+
+// The key that has the depth for another one: itself, or the nearest with a depth in the same shot, or any.
+const RZCameraPath::Key& FindDepth(const std::vector<RZCameraPath::Key>& keys, size_t at)
+{
+    size_t first = at, end = at + 1;
+    while (first > 0 && !keys[first].isCut)
+        --first;
+    while (end < keys.size() && !keys[end].isCut)
+        ++end;
+    for (size_t i = at + 1; i-- > first;)
+        if (keys[i].farthest > 0)
+            return keys[i];
+    for (size_t i = at; i < end; ++i)
+        if (keys[i].farthest > 0)
+            return keys[i];
+    for (const RZCameraPath::Key& key : keys)
+        if (key.farthest > 0)
+            return key;
+    return keys[at];
+}
+
 // The numbers of a key in one row, so that all of them move the same way.
-constexpr size_t kValues = 11;
+constexpr size_t kValues = 12, kFirstOfDepth = 8;
 using Values = std::array<float, kValues>;
 
-Values Pack(const RZCameraPath::Key& key)
+// A key without a depth has no blur, but the distances of another one. So on the way only the blur changes.
+Values Pack(const std::vector<RZCameraPath::Key>& keys, size_t at)
 {
-    return {key.place.x, key.place.y, key.place.z, key.target.x, key.target.y, key.target.z,
-            key.angle,   key.roll,    key.nearest, key.focus,    key.farthest};
+    const RZCameraPath::Key &key = keys[at], &depth = FindDepth(keys, at);
+    return {key.place.x, key.place.y, key.place.z,   key.target.x, key.target.y,   key.target.z,
+            key.angle,   key.roll,    depth.nearest, depth.focus,  depth.farthest, key.farthest > 0 ? key.blur : 0};
 }
 
 RZCameraPath::Key Unpack(const Values& v, float time)
 {
-    return {time, {v[0], v[1], v[2]}, {v[3], v[4], v[5]}, v[6], v[7], false, v[8], v[9], v[10]};
+    return {time, {v[0], v[1], v[2]}, {v[3], v[4], v[5]}, v[6], v[7], false, v[8], v[9], v[10], v[11]};
 }
 
 BUVector3 Cross(const BUVector3& a, const BUVector3& b)
@@ -90,8 +115,8 @@ ANValue LookAt(const RZCameraPath::Key& key)
 // The curves of the lens for one frame, in the byte order of the game.
 std::vector<uint8_t> BuildLens(const RZCameraPath::Key& from, const RZCameraPath::Key& to, float end)
 {
-    constexpr float kBlur = .75f;
-    const bool hasDepth = from.farthest > 0 && to.farthest > 0;
+    // The game keeps the last value of a curve that is missing, so all frames of a scene have the same ones.
+    const bool hasDepth = from.farthest > 0;
     std::vector<uint8_t> out = {0, 0, 0, uint8_t(hasDepth ? 0x1F : 1)};
     const auto add = [&](float a, float b)
     {
@@ -108,7 +133,7 @@ std::vector<uint8_t> BuildLens(const RZCameraPath::Key& from, const RZCameraPath
     add(angle(from.angle), angle(to.angle));
     if (hasDepth)
     {
-        add(kBlur, kBlur);
+        add(from.blur, to.blur);
         add(from.nearest, to.nearest);
         add(from.focus, to.focus);
         add(from.farthest, to.farthest);
@@ -124,24 +149,28 @@ RZCameraPath::Key RZCameraPath::At(float time) const
     if (keys.empty())
         throw std::runtime_error("The path of the camera has no keys.");
     size_t i = 0;
-    while (i + 1 < keys.size() && keys[i + 1].time <= time)
-        ++i;
+    for (size_t n = 1; n < keys.size(); ++n)
+        if (keys[n].time <= time || (keys[n].isCut && ToStep(keys[n].time) * kInterval <= time))
+            i = n;
     if (i + 1 == keys.size() || keys[i + 1].isCut || time <= keys[i].time)
-        return Unpack(Pack(keys[i]), time);
+        return Unpack(Pack(keys, i), time);
 
     // It stands still at the first key, at the last one and around a cut. In between it goes on without a stop.
     const Key &a = keys[i], &b = keys[i + 1];
     const bool comesIn = i > 0 && !a.isCut, goesOn = i + 2 < keys.size() && !keys[i + 2].isCut;
-    const Key &before = comesIn ? keys[i - 1] : a, &after = goesOn ? keys[i + 2] : b;
-    const Values from = Pack(a), to = Pack(b), last = Pack(before), next = Pack(after);
+    const size_t before = comesIn ? i - 1 : i, after = goesOn ? i + 2 : i + 1;
+    const Values from = Pack(keys, i), to = Pack(keys, i + 1), last = Pack(keys, before), next = Pack(keys, after);
     const float length = b.time - a.time, t = (time - a.time) / length, t2 = t * t, t3 = t2 * t;
     Values out;
     for (size_t n = 0; n < kValues; ++n)
     {
-        const float speedIn = comesIn ? (to[n] - last[n]) / (b.time - before.time) * length : 0;
-        const float speedOut = goesOn ? (next[n] - from[n]) / (after.time - a.time) * length : 0;
+        const float speedIn = comesIn ? (to[n] - last[n]) / (b.time - keys[before].time) * length : 0;
+        const float speedOut = goesOn ? (next[n] - from[n]) / (keys[after].time - a.time) * length : 0;
         out[n] = (2 * t3 - 3 * t2 + 1) * from[n] + (t3 - 2 * t2 + t) * speedIn + (3 * t2 - 2 * t3) * to[n] +
                  (t3 - t2) * speedOut;
+        // Swinging past a key would make distances and blur that are below 0.
+        if (n >= kFirstOfDepth)
+            out[n] = std::clamp(out[n], std::min(from[n], to[n]), std::max(from[n], to[n]));
     }
     return Unpack(out, time);
 }
@@ -165,8 +194,8 @@ RZAnimEdit RZCameraPath::Build(const std::string& name, float length) const
     RZHAnim::Track track{BUCRC().Generate(kMovingBone), {}, {}, {{0, length, one, one, false}}};
     const auto isCut = [&](uint32_t step)
     {
-        return std::any_of(keys.begin(), keys.end(), [&](const Key& key)
-                           { return key.isCut && static_cast<uint32_t>(std::lround(key.time / kInterval)) == step; });
+        return std::any_of(keys.begin(), keys.end(),
+                           [&](const Key& key) { return key.isCut && ToStep(key.time) == step; });
     };
     for (uint32_t start = 0; start < steps;)
     {
