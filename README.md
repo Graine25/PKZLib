@@ -209,8 +209,8 @@ the game, with `reeot_pack` as the third argument of `PackageRoot`:
 | cutscenes | `Gen_CutSceneLibrary` | `RZCutscene`, `RZCutsceneEdit` and `RZCameraPath` |
 | code, shaders and everything else | `Gen_BinaryDataLibrary` | `RZBinaryData::FromFile` |
 
-Two mods with their source: [Web Hang](https://github.com/Graine25/reeot-webhang), which has animations of its own, and
-[Beyond](https://github.com/Graine25/reeot-beyond), which has models, textures and a shader.
+Two mods with their source: [Web Hang](https://github.com/goliathret/reeot-webhang), which has animations of its own, and
+[Beyond](https://github.com/goliathret/reeot-beyond), which has models, textures and a shader.
 
 ## Title and platform layouts
 
