@@ -174,18 +174,19 @@ public:
         return bytes;
     }
 
-    void WriteToFile(const std::string& filePath, bool compress = false,
+    void WriteToFile(const std::filesystem::path& filePath, bool compress = false,
                      const BUCompress::Options& options = BUCompress::Options()) const
     {
         std::vector<uint8_t> bytes = Serialize();
         if (compress)
             bytes = BUCompress::Compress(bytes, options);
+        const auto name = filePath.u8string(); // of char8_t since C++20
         std::ofstream file(filePath, std::ios::binary);
         if (!file.is_open())
-            throw std::runtime_error("Failed to open package file for writing: " + filePath);
+            throw std::runtime_error("Failed to open package file for writing: " + std::string(name.begin(), name.end()));
         file.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
         if (!file)
-            throw std::runtime_error("Failed writing package file: " + filePath);
+            throw std::runtime_error("Failed writing package file: " + std::string(name.begin(), name.end()));
         file.close();
     }
 

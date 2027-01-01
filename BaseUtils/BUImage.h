@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -21,7 +22,7 @@ namespace BUImage
     Image New(uint32_t width, uint32_t height);
 
     // Reads a .png or the first level of a .dds.
-    Image Load(const std::string& path);
+    Image Load(const std::filesystem::path& path);
 
     // Cuts a part out. It has to lie inside the picture.
     Image Crop(const Image& image, uint32_t x, uint32_t y, uint32_t width, uint32_t height);

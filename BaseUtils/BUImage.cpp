@@ -24,11 +24,13 @@ namespace BUImage
         return image;
     }
 
-    Image Load(const std::string& path)
+    Image Load(const std::filesystem::path& path)
     {
+        const auto letters = path.u8string(); // of char8_t since C++20
+        const std::string name(letters.begin(), letters.end());
         std::ifstream file(path, std::ios::binary);
         if (!file)
-            throw std::runtime_error("cannot open " + path);
+            throw std::runtime_error("cannot open " + name);
         const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
         try
         {
@@ -43,7 +45,7 @@ namespace BUImage
         }
         catch (const std::exception& error)
         {
-            throw std::runtime_error(path + ": " + error.what());
+            throw std::runtime_error(name + ": " + error.what());
         }
     }
 
