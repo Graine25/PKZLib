@@ -65,35 +65,38 @@ namespace pkztool
             }
         }
 
-        // The shine of redrawn art. Webbing, lenses and skin get the strength that they have on the original.
+        // The shine of redrawn art. Lenses and skin get the strength that they have on the original. Its webbing is
+        // hair-thin and bright, but its emblem is as black and has no shine. On redrawn webbing, which is wider, so
+        // much shine would turn the black lines white.
         BUImage::Image Make(const BUImage::Image& diffuse, const BUImage::Image& oldDiffuse,
                             const BUImage::Image& oldSpecular) const
         {
-            const double web = MeanOf(oldDiffuse, oldSpecular, [](const Kind& k) { return k.web; });
             const double inside = MeanOf(oldDiffuse, oldSpecular, [](const Kind& k) { return k.inside; });
 
             const size_t count = diffuse.rgba.size() / 4;
             std::vector<Kind> kinds(count);
             std::vector<float> shine(count);
-            Sum webSum, insideSum, skinSum;
+            Sum insideSum, skinSum;
             for (size_t i = 0; i < count; ++i)
             {
                 const Kind kind = kinds[i] = KindOf(&diffuse.rgba[i * 4]);
                 shine[i] = kind.lens ? float(kind.light) : table_[Bin(&diffuse.rgba[i * 4])];
                 if (kind.web)
-                    webSum.Add(shine[i]);
+                    shine[i] = kWebShine;
+                else if (!kind.lens && !kind.skin)
+                    shine[i] = std::min(shine[i], kMostClothShine);  // the edges of the webbing
                 if (kind.inside)
                     insideSum.Add(shine[i]);
                 if (kind.skin)
                     skinSum.Add(shine[i]);
             }
-            const float webGain = float(webSum.GainTo(web)), lensGain = float(insideSum.GainTo(inside));
+            const float lensGain = float(insideSum.GainTo(inside));
             const float skinGain = skinSum.count > kLeastSkin ? float(skinSum.GainTo(kSkinShine)) : 1.0f;
             BUImage::Image out = BUImage::New(diffuse.width, diffuse.height);
             for (size_t i = 0; i < count; ++i)
             {
                 const Kind& kind = kinds[i];
-                const float gain = kind.lens ? lensGain : kind.web ? webGain : kind.skin ? skinGain : 1.0f;
+                const float gain = kind.lens ? lensGain : kind.skin ? skinGain : 1.0f;
                 const uint8_t value = uint8_t(std::clamp(std::lround(shine[i] * gain), 0L, 255L));
                 uint8_t* p = &out.rgba[i * 4];
                 p[0] = p[1] = p[2] = value;
@@ -105,6 +108,8 @@ namespace pkztool
     private:
         static constexpr int kBins = 32 * 32 * 32;
         static constexpr double kSkinShine = 104.0;
+        static constexpr float kWebShine = 24.0f;
+        static constexpr float kMostClothShine = 50.0f;
         static constexpr size_t kLeastSkin = 1000;
 
         struct Kind
