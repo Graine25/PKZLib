@@ -150,6 +150,65 @@ the levels.
 In C++, `Resource/RZModelFiles.h` has `Rip` and `Build`. `LoadTextures` and `LoadModels` give the files as chunks, for a
 package that you put together yourself. `Resource/RZModelScene.h` turns one model into glTF and back.
 
+## Texts
+
+`pkztext` takes all texts of the game into one table, a `.tsv` file, which people can translate. Each line of text has a
+line of its own. Only the last column is for people, the others say where the text belongs:
+
+```sh
+pkztext dump path/to/Data english.tsv                      # all texts, also french, spanish, italian, german
+pkztext check my.tsv path/to/Data                          # finds lost texts, buttons, colors and numbers
+pkztext sheet my.tsv path/to/Data side_by_side.tsv         # the English text beside yours, for Excel and others
+pkztext import side_by_side.tsv my.tsv                     # takes your texts out of such a sheet again
+pkztext voices path/to/Data voices.tsv                     # which texts are subtitles of voices
+```
+
+Save a sheet as `Unicode Text` or `CSV UTF-8` when Excel asks. `import` shows what has changed.
+
+In a text `\n` is a new line and `\\JUMP\\` a button. A line that begins with `#` is a note and stays where it is.
+Files with the English texts belong to the owner of the game, so do not give them to others.
+
+In C++, `Resource/RZTextSheet.h` reads and writes the table. `GetTable` turns it into a table for a package, and
+`GetModText` into a file for a mod.
+
+## Fonts
+
+The game draws its letters from a picture with all of them, the atlas, and a list that says where each one is. `pkzfont`
+writes both as files: a `.png` and a glyph map in JSON. There you can add letters, or draw all of them anew. The game reads
+the result like its own font.
+
+```sh
+pkzfont list Main.pkz                                      # TempusGothic for texts, SansaCon-UltraBlack for titles
+pkzfont export Main.pkz TempusGothic body.json             # and body.png
+pkzfont draw body.json "Hello" hello.png                   # letters that the font does not have are red
+pkzfont make body.json title.json my_fonts.pkz             # a package with both
+pkzfont ttf body.json body.ttf                             # a TrueType font with the same letters
+```
+
+A letter is a box in the picture, or something that is made from others:
+
+```json
+"glyphs": {
+  "A": {"x": 315, "y": 97, "width": 13, "height": 24},
+  "Щ": {"x": 184, "y": 441, "width": 16, "height": 27, "below": 5},
+  "А": {"same": "A"},
+  "Я": {"from": "R", "mirror": true},
+  "Ц": {"picture": "letters/tse.png", "shadow": true, "height": 25, "tail": 2}
+}
+```
+
+To make your own atlas:
+
+1. Export the font of the game.
+2. Draw each new letter in white on a transparent picture of its own, and add it to the map with `picture`. `shadow` puts
+   the black edge of the other letters around it, `height` scales it, and `tail` says how far it hangs under the line.
+   Letters that look like one that is there only need `same`.
+3. `pkzfont place body.json new.json` puts them into the large picture, which grows at the bottom. `pkzfont draw` shows
+   how a text looks.
+
+`atlasWidth` and `atlasHeight` are the size that the boxes count in. The picture can be 2, 3 or 4 times as large, for sharp
+letters on large screens. `Resource/RZFontSheet.h` explains all keys and does the same in C++.
+
 ## Making packages
 
 `pkztool make` turns a text file, the manifest, into a package. It needs no other program: it scales and compresses
@@ -207,6 +266,8 @@ the game, with `reeot_pack` as the third argument of `PackageRoot`:
 | models and their bones | `Gen_GeometryLibrary`, `Gen_HierarchyLibrary` | `RZModelFiles`, or `Take` |
 | animations | `Gen_HAnimLibrary`, `Gen_AnimCueLibrary` | `RZAnimScene` and `RZAnimEdit` |
 | cutscenes | `Gen_CutSceneLibrary` | `RZCutscene`, `RZCutsceneEdit` and `RZCameraPath` |
+| fonts | `Gen_FontLibrary`, `Gen_TextureLibrary` | `RZFontSheet::AddTo` |
+| texts | `Gen_BinaryDataLibrary`, as `text/<name>.toml` | `RZTextSheet::GetModText` |
 | code, shaders and everything else | `Gen_BinaryDataLibrary` | `RZBinaryData::FromFile` |
 
 Two mods with their source: [Web Hang](https://github.com/goliathret/reeot-webhang), which has animations of its own, and

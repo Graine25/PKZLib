@@ -12,6 +12,7 @@
 
 #include "../Package/PKPackageBuilder.h"
 #include "../Resource/RZStringTable.h"
+#include "../Resource/RZTextSheet.h"
 #include "../Resource/RZTexture.h"
 #include "pkztool_buttons.h"
 #include "pkztool_sources.h"
@@ -77,70 +78,6 @@ namespace pkztool
         while (is >> tok)
             out.push_back(tok);
         return out;
-    }
-
-    inline std::string Unescape(const std::string& text)
-    {
-        std::string out;
-        for (size_t i = 0; i < text.size(); ++i)
-        {
-            if (text[i] == '\\' && i + 1 < text.size())
-            {
-                const char n = text[++i];
-                out.push_back(n == 'n' ? '\n' : n == 't' ? '\t' : n == 'r' ? '\r' : n);
-            }
-            else
-                out.push_back(text[i]);
-        }
-        return out;
-    }
-
-    inline RZStringTable LoadTranslation(const std::string& path, const std::string& tableName, uint32_t salt, uint32_t languageMask)
-    {
-        RZStringTable table;
-        table.name = tableName;
-        table.languageMask = languageMask;
-        std::ifstream list(path);
-        if (!list)
-            throw std::runtime_error("cannot open " + path);
-        std::string line;
-        uint32_t lastCrc = 0;
-        bool haveLast = false;
-        while (std::getline(list, line))
-        {
-            if (!line.empty() && line.back() == '\r')
-                line.pop_back();
-            if (line.empty() || line[0] == '#')
-                continue;
-            std::vector<std::string> cols;
-            size_t from = 0;
-            for (int i = 0; i < 8; ++i)
-            {
-                const size_t tab = line.find('\t', from);
-                if (tab == std::string::npos)
-                    break;
-                cols.push_back(line.substr(from, tab - from));
-                from = tab + 1;
-            }
-            if (cols.size() != 8)
-                throw std::runtime_error("expected 9 tab-separated columns: " + line);
-            const uint32_t crc = static_cast<uint32_t>(std::strtoul(cols[5].c_str(), nullptr, 16));
-            const uint32_t sub = static_cast<uint32_t>(std::strtoul(cols[4].c_str(), nullptr, 10));
-            RZStringTable::SubString s;
-            s.text = RZStringTable::FromUtf8(Unescape(line.substr(from)));
-            s.startTime = static_cast<float>(std::atof(cols[6].c_str()));
-            s.endTime = static_cast<float>(std::atof(cols[7].c_str()));
-            if (!haveLast || crc != lastCrc || sub == 0)
-            {
-                RZStringTable::Entry e;
-                e.nameCRC = crc ^ salt;
-                table.entries.push_back(std::move(e));
-                lastCrc = crc;
-                haveLast = true;
-            }
-            table.entries.back().subs.push_back(std::move(s));
-        }
-        return table;
     }
 
     inline bool ParseFloats(const std::string& v, float* out, size_t n)
@@ -279,7 +216,7 @@ namespace pkztool
                     else
                         table = t[i];
                 }
-                b.stringTables.push_back(LoadTranslation(find(t[1]), table, salt, languageMask));
+                b.stringTables.push_back(RZTextSheet::Load(find(t[1])).GetTable(table, languageMask, salt));
             }
             else if (t[0] == "texture" && t.size() >= 5 && t[2] == "from")
             {

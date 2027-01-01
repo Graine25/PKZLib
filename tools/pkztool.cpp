@@ -17,6 +17,7 @@
 #include "../Package/PKPackage.h"
 #include "../BaseUtils/BUPng.h"
 #include "../Resource/RZStringTable.h"
+#include "../Resource/RZTextSheet.h"
 #include "../Resource/RZTexture.h"
 #include "../Resource/ResourceHeader.h"
 #include "pkztool_dump.h"
@@ -194,65 +195,17 @@ namespace
         return 0;
     }
 
-    std::string EscapeText(const std::u16string& text)
-    {
-        std::string out;
-        for (char c : RZStringTable::ToUtf8(text))
-        {
-            if (c == '\\') out += "\\\\";
-            else if (c == '\n') out += "\\n";
-            else if (c == '\r') out += "\\r";
-            else if (c == '\t') out += "\\t";
-            else out += c;
-        }
-        return out;
-    }
-
     int ExportStrings(const std::string& path, const std::string& outPath, uint32_t languageMask)
     {
         PKPackage pkg;
         pkg.isLittleEndian = gLittleEndian;
         pkg.ReadFromFile(path);
-        uint32_t packageId = 0;
-        for (const auto& root : pkg.rootChunks)
-        {
-            if (const CMChunk* h = root.FindChild(Gen_LevelHeader))
-            {
-                size_t off = 0;
-                packageId = h->Read<uint32_t>(off);
-                break;
-            }
-        }
+        RZTextSheet sheet;
+        sheet.Add(pkg, languageMask);
         std::ofstream out(outPath, std::ios::binary | std::ios::app);
-        if (!out)
-            throw std::runtime_error("cannot open " + outPath);
-        size_t rows = 0;
-        uint32_t tableIndex = 0;
-        for (const auto& root : pkg.rootChunks)
-        {
-            for (const CMChunk* lib : root.FindChildren(Gen_StringTableLibrary))
-            {
-                for (const RZStringTable& t : RZStringTable::ParseLibrary(*lib))
-                {
-                    if (t.languageMask && !(t.languageMask & languageMask))
-                        continue;
-                    for (size_t i = 0; i < t.entries.size(); ++i)
-                    {
-                        const auto& e = t.entries[i];
-                        for (size_t s = 0; s < e.subs.size(); ++s)
-                        {
-                            char head[128];
-                            std::snprintf(head, sizeof(head), "%u\t%u\t%s\t%zu\t%zu\t%08X\t%g\t%g\t", packageId, tableIndex,
-                                          t.name.c_str(), i, s, e.nameCRC, e.subs[s].startTime, e.subs[s].endTime);
-                            out << head << EscapeText(e.subs[s].text) << "\n";
-                            ++rows;
-                        }
-                    }
-                    ++tableIndex;
-                }
-            }
-        }
-        std::printf("%s: package %u, %u table(s), %zu rows -> %s\n", path.c_str(), packageId, tableIndex, rows, outPath.c_str());
+        if (!(out << sheet.Write()))
+            throw std::runtime_error("cannot write " + outPath);
+        std::printf("%s: %zu rows -> %s\n", path.c_str(), sheet.rows.size(), outPath.c_str());
         return 0;
     }
 

@@ -35,6 +35,7 @@ add_library(pkzlib_textures STATIC
     BaseUtils/BUPng.cpp
     BaseUtils/BUDds.cpp
     BaseUtils/BUImage.cpp
+    BaseUtils/BUTrueType.cpp
     Resource/RZTexture.cpp
     Resource/Texture/PC.cpp
     Resource/Texture/Xbox360.cpp
@@ -81,8 +82,10 @@ add_library(pkzlib_resources STATIC
     Geo/MaterialLayers.cpp
     Resource/RZEffects.cpp
     Resource/RZEnvironment.cpp
+    Resource/RZFontSheet.cpp
     Resource/RZModelPicture.cpp
     Resource/RZParamGraph.cpp
+    Resource/RZTextSheet.cpp
     Resource/ResourceLookup.cpp
     Resource/TextureUsage.cpp)
 target_include_directories(pkzlib_resources PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -112,9 +115,15 @@ if(PKZLIB_BUILD_TOOLS)
     target_link_libraries(pkzmodel PRIVATE pkzlib)
     add_executable(pkzrip tools/pkzrip.cpp)
     target_link_libraries(pkzrip PRIVATE pkzlib)
+    add_executable(pkzfont tools/pkzfont.cpp)
+    target_link_libraries(pkzfont PRIVATE pkzlib)
+    add_executable(pkztext tools/pkztext.cpp)
+    target_link_libraries(pkztext PRIVATE pkzlib)
     if(MINGW)
         target_link_options(pkzmodel PRIVATE -municode)
         target_link_options(pkzrip PRIVATE -municode)
+        target_link_options(pkzfont PRIVATE -municode)
+        target_link_options(pkztext PRIVATE -municode)
     endif()
 endif()
 
@@ -163,6 +172,10 @@ if(PKZLIB_BUILD_TESTS)
     add_executable(pkzlib_model_files_test tests/model_files_test.cpp)
     target_link_libraries(pkzlib_model_files_test PRIVATE pkzlib)
     add_test(NAME pkzlib_model_files COMMAND pkzlib_model_files_test)
+
+    add_executable(pkzlib_text_font_test tests/text_font_test.cpp)
+    target_link_libraries(pkzlib_text_font_test PRIVATE pkzlib)
+    add_test(NAME pkzlib_text_font COMMAND pkzlib_text_font_test)
 
     add_executable(pkzlib_texture_io_test tests/texture_io_test.cpp)
     target_link_libraries(pkzlib_texture_io_test PRIVATE pkzlib)
