@@ -22,11 +22,9 @@ namespace
 namespace fs = std::filesystem;
 using Letter = RZFontSheet::Letter;
 
-// The game has the sizes of letters as parts of a screen with 640 x 480 pixels. One of these is one of the atlas.
 constexpr float kScreenWidth = 640.0f;
 constexpr float kScreenHeight = 480.0f;
 
-// Buttons and icons, where Unicode has accents that the game does not use.
 constexpr uint32_t kFirstButton = 0x300, kLastButton = 0x36F;
 
 constexpr uint32_t kRotated = 1;
@@ -53,7 +51,6 @@ uint32_t CodeOf(const std::string& name)
     throw std::runtime_error("\"" + name + "\" is no letter. One letter stands for itself, others are written like U+0300");
 }
 
-// The sizes of the game have a few digits too many.
 float Round(float value)
 {
     return std::round(value * 1000.0f) / 1000.0f;
@@ -71,7 +68,6 @@ std::string Hex(uint32_t number)
     return text;
 }
 
-// The box of a letter in the pixels of the picture.
 struct PixelBox
 {
     uint32_t x, y, width, height;
@@ -83,7 +79,6 @@ PixelBox BoxOf(const Letter& letter, uint32_t scale)
     return {left, top, ToPixels(letter.x + letter.width, scale) - left, ToPixels(letter.y + letter.height, scale) - top};
 }
 
-// The picture of a letter in the size in which the game shows it.
 BUImage::Image CutOut(const BUImage::Image& picture, const Letter& letter, uint32_t scale)
 {
     const PixelBox box = BoxOf(letter, scale);
@@ -94,7 +89,6 @@ BUImage::Image CutOut(const BUImage::Image& picture, const Letter& letter, uint3
                            std::max(1u, ToPixels(letter.shownHeight, scale)));
 }
 
-// A font with a sharp picture has boxes that are 2, 3 or 4 times as large as its letters.
 uint32_t SharpnessOf(const std::vector<Letter>& letters)
 {
     constexpr float kMost = 0.05f;
@@ -128,7 +122,6 @@ BUImage::Image Turn(const BUImage::Image& image, bool isMirrored, bool isFlipped
     return out;
 }
 
-// A stroke from the right edge to the middle, as thick and as shaded as the one at the top. It makes an Э of a turned C.
 BUImage::Image AddBar(const BUImage::Image& image)
 {
     constexpr int kSeen = 40;
@@ -199,13 +192,11 @@ Letter ReadLetter(const RZFontSheet& sheet, const std::string& name, const BUJso
     return letter;
 }
 
-// How bright a pixel is, from 0 to 1. The black around a letter is not.
 float BrightnessOf(const uint8_t* pixel)
 {
     return float(std::max({pixel[0], pixel[1], pixel[2]})) * float(pixel[3]) / (255.0f * 255.0f);
 }
 
-// Makes the strokes thicker to all sides, and the black around them goes outwards by as much.
 BUImage::Image Grow(const BUImage::Image& image, float radius)
 {
     static const uint8_t kNothing[4] = {};
@@ -246,15 +237,12 @@ BUImage::Image Grow(const BUImage::Image& image, float radius)
     return out;
 }
 
-// ---- Outlines ----
-
 struct Corner
 {
     float x = 0, y = 0;
 };
 using Outline = std::vector<Corner>;
 
-// How bright each pixel is, with an empty border around them.
 class Brightness
 {
 public:
@@ -278,7 +266,6 @@ private:
     std::vector<float> values_;
 };
 
-// Follows the lines between bright and dark, with the bright side at the right hand.
 std::vector<Outline> Trace(const Brightness& field, float level)
 {
     enum Edge
@@ -288,8 +275,7 @@ std::vector<Outline> Trace(const Brightness& field, float level)
         kBottom,
         kLeft
     };
-    // For each of the 16 ways in which the corners of a cell can be bright: from which edge to which one. The bits are
-    // those of the corners at the top left, top right, bottom right and bottom left.
+    // By the bright corners: top left, top right, bottom right, bottom left.
     static const std::vector<std::pair<Edge, Edge>> kWays[16] = {
         {},
         {{kTop, kLeft}},
@@ -309,10 +295,10 @@ std::vector<Outline> Trace(const Brightness& field, float level)
         {},
     };
     static const std::vector<std::pair<Edge, Edge>> kJoined[2] = {
-        {{kTop, kRight}, {kBottom, kLeft}},  // top left and bottom right, with a bright middle
-        {{kLeft, kTop}, {kRight, kBottom}}}; // the other two
+        {{kTop, kRight}, {kBottom, kLeft}},
+        {{kLeft, kTop}, {kRight, kBottom}}};
     const int stride = field.Width() + 2;
-    std::map<int, std::pair<int, Corner>> next; // from a place on an edge to the following one
+    std::map<int, std::pair<int, Corner>> next;
     for (int y = -1; y < field.Height(); ++y)
         for (int x = -1; x < field.Width(); ++x)
         {
@@ -331,7 +317,7 @@ std::vector<Outline> Trace(const Brightness& field, float level)
             const auto placeOf = [&](Edge edge)
             {
                 const auto share = [level](float a, float b) { return (level - a) / (b - a); };
-                const float left = float(x) + 0.5f, top = float(y) + 0.5f; // the middle of a pixel
+                const float left = float(x) + 0.5f, top = float(y) + 0.5f;
                 switch (edge)
                 {
                 case kTop: return Corner{left + share(corners[0], corners[1]), top};
@@ -359,7 +345,6 @@ std::vector<Outline> Trace(const Brightness& field, float level)
     return outlines;
 }
 
-// Leaves out the corners that lie on a straight line, as far as `most` allows.
 void Simplify(const Outline& all, size_t first, size_t last, float most, Outline& out)
 {
     const Corner &a = all[first % all.size()], &b = all[last % all.size()];
@@ -401,8 +386,6 @@ Outline Simplify(const Outline& outline, float most)
     return out;
 }
 }
-
-// ---- The sheet ----
 
 const Letter* RZFontSheet::Find(uint32_t code) const
 {
@@ -453,8 +436,7 @@ RZFontSheet RZFontSheet::FromGame(const PKPackage& package, const std::string& n
         letter.y = Round(glyph.v0 * sheet.height);
         letter.width = Round(glyph.u1 * sheet.width) - letter.x;
         letter.height = Round(glyph.v1 * sheet.height) - letter.y;
-        // The names in RZFont do not fit what the game does with them: this is the height over the line, the width and
-        // the height.
+        // The names in RZFont are wrong: the height over the line, the width and the height.
         const float top = Round(glyph.advance * kScreenHeight);
         letter.shownWidth = Round(glyph.height * kScreenWidth);
         letter.shownHeight = Round(glyph.width * kScreenHeight);
@@ -524,7 +506,6 @@ RZFontSheet RZFontSheet::Load(const fs::path& path)
     for (Letter& letter : sheet.letters)
         for (uint32_t* const other : {&letter.same, &letter.from})
         {
-            // A letter can look like one that looks like another.
             const Letter* found = *other ? sheet.Find(*other) : nullptr;
             for (size_t steps = 0; found && found->same && steps < sheet.letters.size(); ++steps)
                 found = sheet.Find(found->same);
@@ -537,7 +518,6 @@ RZFontSheet RZFontSheet::Load(const fs::path& path)
     return sheet;
 }
 
-// Puts the letters that have no place yet into rows under the picture, from the left to the right.
 void RZFontSheet::Place(const fs::path& folder)
 {
     constexpr uint32_t kGap = 1, kStep = 16;
@@ -573,7 +553,7 @@ void RZFontSheet::Place(const fs::path& folder)
     const uint32_t rows = (y + row + kGap + kStep - 1) / kStep * kStep;
     BUImage::Image larger = BUImage::New(picture.width, rows * scale);
     std::copy(picture.rgba.begin(), picture.rgba.end(), larger.rgba.begin());
-    for (const auto& [letter, shape] : added) // the lower edges fit, so that all stand on the line
+    for (const auto& [letter, shape] : added)
     {
         BUImage::Paste(larger, shape, ToPixels(letter->x, scale),
                        ToPixels(letter->y + letter->height, scale) - shape.height);
@@ -583,7 +563,6 @@ void RZFontSheet::Place(const fs::path& folder)
     height = float(rows);
 }
 
-// The picture of a letter that has no place yet, in the size of the large one.
 BUImage::Image RZFontSheet::MakeShape(const Letter& letter, const fs::path& folder) const
 {
     const uint32_t scale = Scale();
@@ -603,7 +582,7 @@ BUImage::Image RZFontSheet::MakeShape(const Letter& letter, const fs::path& fold
     const float bold = letter.bold * float(scale);
     if (letter.height > 0 || letter.width > 0 || bold > 0)
     {
-        const float grown = 2 * std::ceil(bold / 2); // the pixels that Grow adds
+        const float grown = 2 * std::ceil(bold / 2);
         const bool isScaled = letter.height > 0 || letter.width > 0;
         const float rows = isScaled ? letter.height * float(scale) : float(shape.height);
         const float columns = letter.width * float(scale);
@@ -629,7 +608,7 @@ BUImage::Image RZFontSheet::MakeShape(const Letter& letter, const fs::path& fold
                     if (uint8_t& there = PixelAt(out, px, y + down)[3]; there < alpha)
                         there = alpha;
         }
-    for (uint32_t y = 0; y < shape.height; ++y) // the letter over its shadow
+    for (uint32_t y = 0; y < shape.height; ++y)
         for (uint32_t x = 0; x < shape.width; ++x)
         {
             const uint8_t* const over = PixelAt(shape, x, y);
@@ -642,7 +621,6 @@ BUImage::Image RZFontSheet::MakeShape(const Letter& letter, const fs::path& fold
     return out;
 }
 
-// Looks at the left stroke of the H and at its right one, where no other line is near.
 RZFontSheet::Edge RZFontSheet::MeasureEdge() const
 {
     constexpr float kWhite = 0.4f;
@@ -661,7 +639,6 @@ RZFontSheet::Edge RZFontSheet::MeasureEdge() const
     uint32_t end = edge.left;
     while (end < shape.width && isWhite(end, row))
         ++end;
-    // Near the right side of the left stroke: a shadow that lies to the right is not below its left side.
     const uint32_t column = end > edge.left + scale ? end - 1 - scale / 2 : std::min(edge.left, shape.width - 1);
     while (edge.bottom < shape.height && !isWhite(column, shape.height - 1 - edge.bottom))
         ++edge.bottom;
@@ -773,10 +750,10 @@ BUImage::Image RZFontSheet::Draw(const std::string& text) const
     struct Place
     {
         const Letter* letter;
-        float x, y; // of the line that it stands on
+        float x, y;
     };
     std::vector<Place> places;
-    const float missing = std::max(space, 2.0f); // for letters that are not there
+    const float missing = std::max(space, 2.0f);
     float x = 0, y = line, widest = 1, highest = 0, lowest = 0;
     for (const char16_t code : RZStringTable::FromUtf8(text))
     {
@@ -800,7 +777,7 @@ BUImage::Image RZFontSheet::Draw(const std::string& text) const
         x += letter ? letter->shownWidth + spacing : code == u' ' ? space : missing;
         widest = std::max(widest, x);
     }
-    highest = std::floor(highest); // some are higher than the line, or hang far under it
+    highest = std::floor(highest);
     lowest = std::max(lowest, y + line / 2);
     BUImage::Image out = BUImage::New(ToPixels(std::ceil(widest + space) + 1, scale),
                                       ToPixels(std::ceil(lowest - highest) + 1, scale));
@@ -823,16 +800,16 @@ BUImage::Image RZFontSheet::Draw(const std::string& text) const
 
 std::vector<uint8_t> RZFontSheet::MakeTrueType(const std::string& name) const
 {
-    constexpr float kLevel = 0.35f; // between the white of a letter and the black line around it
-    constexpr float kMost = 0.35f;  // pixels of the picture that an outline may be off
+    constexpr float kLevel = 0.35f;
+    constexpr float kMost = 0.35f;
     constexpr size_t kFewest = 3;
-    constexpr float kHighest = 1.5f; // of an H. Letters with accents are lower, and icons are higher
+    constexpr float kHighest = 1.5f;
     const uint32_t scale = Scale();
     const float line = font.info4 * kScreenHeight, spacing = font.info2 * kScreenWidth;
     BUTrueType::Font out;
     out.name = RZStringTable::FromUtf8(name);
     out.unitsPerEm = 2048;
-    const float unit = float(out.unitsPerEm) / line; // for a row of the atlas
+    const float unit = float(out.unitsPerEm) / line;
     const auto toUnits = [&](float rows) { return static_cast<int16_t>(std::lround(rows * unit)); };
     const Letter* const capital = Find('H');
     const float most = kHighest * (capital ? capital->shownHeight : line);

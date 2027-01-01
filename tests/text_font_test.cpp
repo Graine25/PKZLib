@@ -1,4 +1,3 @@
-// Texts as a table and fonts as a picture with a glyph map, both there and back.
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -85,7 +84,6 @@ void TestTable()
           "a mod gets each string, and a voice the string with its text");
 }
 
-// Takes a sheet into a copy of the table. Gives the number of changed rows, or -1 when the sheet is refused.
 int TakeSheet(RZTextSheet& sheet, const std::string& file)
 {
     try
@@ -119,7 +117,6 @@ void TestSheet()
     RZTextSheet mine = sheet;
     Check(TakeSheet(mine, file) == 0 && mine.Write() == rows, "a sheet that nobody edited changes nothing");
 
-    // As Excel saves it: commas get quotes too, the lines end with \r\n, and it is UTF-16 or has commas between the cells.
     const std::string excel = "# a note\r\nplace\toriginal\ttranslation\r\nx12345678.0\t\"\"\"Hi\"\"\"\t\"\"\"Hi\"\"\"\r\n"
                               "x0000000B.0\tOne\t\"\xD0\x94\xD0\xB0, \\\\JUMP\\\\\"\r\nx0000000C.0\t\"\"\"Open\"\t\"\"\"Open\"\r\n\t\t\r\n";
     for (const std::string& saved : {excel, "\xEF\xBB\xBF" + excel, ToUtf16(excel)})
@@ -160,7 +157,6 @@ void TestSheet()
     Check(mine.Compare(sheet).size() == 1, "two copies of a string that differ are found");
 }
 
-// A voice in front of its sound: for each language the place and the size of a block, then the blocks.
 std::string MakeVoice(const std::vector<std::u16string>& lines)
 {
     const auto number = [](size_t value)
@@ -200,8 +196,6 @@ void TestVoices(const fs::path& folder)
     Check(hasLines && !hasWrong, "a voice gets the string with the same lines, not only the same letters");
 }
 
-// ---- Fonts ----
-
 void Fill(BUImage::Image& image, uint32_t x, uint32_t y, uint32_t width, uint32_t height, uint8_t light, uint8_t alpha)
 {
     for (uint32_t row = y; row < y + height; ++row)
@@ -219,7 +213,6 @@ void Save(const fs::path& path, const BUImage::Image& image)
     std::ofstream(path, std::ios::binary).write(reinterpret_cast<const char*>(png.data()), std::streamsize(png.size()));
 }
 
-// An H in a box of 22 x 28 pixels: white with 4 pixels of shadow at the right and below.
 BUImage::Image DrawAtlas()
 {
     BUImage::Image image = BUImage::New(128, 64);
@@ -255,7 +248,7 @@ uint8_t AlphaAt(const BUImage::Image& image, float x, float y)
 void TestFont(const fs::path& folder)
 {
     Save(folder / "Test.png", DrawAtlas());
-    BUImage::Image drawn = BUImage::New(20, 40); // a plain white stroke with a tail, and nothing around it
+    BUImage::Image drawn = BUImage::New(20, 40);
     Fill(drawn, 5, 5, 8, 26, 255, 255);
     Save(folder / "letter.png", drawn);
 
@@ -265,7 +258,6 @@ void TestFont(const fs::path& folder)
     Check(sheet.Scale() == 2 && sheet.letters.size() == 5, "the map has all letters");
     const RZFontSheet::Letter* const letter = sheet.Find(0x426);
     Check(letter && letter->hasPlace && letter->y >= 32 && sheet.height > 32, "a letter with a picture gets a place below");
-    // 8 white pixels and 4 of shadow are 6 in the atlas. 26, and 4 below, are 15.
     Check(letter && letter->width == 6 && letter->height == 15 && letter->below == 3, "it gets the shadow of the H and its tail");
     Check(letter && AlphaAt(sheet.picture, letter->x * 2 + 10, letter->y * 2 + 20) == 255, "the shadow is at its right");
 
@@ -308,7 +300,6 @@ void TestFont(const fs::path& folder)
           "and a box that is not inside of the picture");
     Check(Throws([&] { LoadMap(folder, ", \"AB\": {\"same\": \"H\"}"); }), "and a name with two letters");
 
-    // Bold letters keep their height. The H has 24 white rows and 4 of shadow in the large picture.
     const RZFontSheet bold = LoadMap(folder, ", \"B\": {\"from\": \"H\", \"bold\": 1.5, \"height\": 14},"
                                              "\"C\": {\"from\": \"H\", \"bold\": 1}");
     Check(bold.Find('B')->height == 14 && bold.Find('C')->height == 14, "a bold letter does not get higher");
@@ -326,7 +317,6 @@ void TestFont(const fs::path& folder)
         before = all;
     }
 
-    // Half pixels at the edge, a letter that is higher than the line, one that is missing, and a space without width.
     RZFontSheet odd = LoadMap(folder, ", \"A\": {\"x\": 50.25, \"y\": 18.25, \"width\": 13.75, \"height\": 13.75},"
                                       "\"I\": {\"x\": 4, \"y\": 0, \"width\": 4, \"height\": 32, \"below\": 8}");
     odd.font.info3 = 0;
@@ -363,12 +353,10 @@ void TestTrueType(const fs::path& folder)
     for (size_t at = 0; at < font.size(); at += 4)
         sum += ReadBig(font, at, 4);
     Check(font.size() % 4 == 0 && sum == 0xB1B0AFBA, "the sum over a TrueType font is right");
-    std::map<std::string, size_t> tables; // where each one begins
+    std::map<std::string, size_t> tables;
     for (uint32_t i = 0; i < ReadBig(font, 4, 2); ++i)
         tables[{font.begin() + 12 + i * 16, font.begin() + 16 + i * 16}] = ReadBig(font, 12 + i * 16 + 8, 4);
-    // Of the letters in the map, H is the third glyph: behind the one for missing letters and the space.
     const size_t glyph = tables["glyf"] + ReadBig(font, tables["loca"] + 2 * 4, 4);
-    // Its box is at the numbers 2 to 9. The white is 9 x 12 pixels of the atlas, and a line with 20 of them has 2048 units.
     const int wide = int(ReadBig(font, glyph + 6, 2)) - int(int16_t(ReadBig(font, glyph + 2, 2)));
     const int high = int(ReadBig(font, glyph + 8, 2)) - int(int16_t(ReadBig(font, glyph + 4, 2)));
     Check(ReadBig(font, glyph, 2) == 1, "an H is one line");

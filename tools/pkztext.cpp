@@ -1,4 +1,3 @@
-// Takes the texts out of packages into a table that people can translate, and checks a translation.
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
@@ -136,7 +135,7 @@ int wmain(int argc, wchar_t** argv)
     std::vector<std::string> words;
     for (int i = 1; i < argc; ++i)
         words.push_back(fs::path(argv[i]).u8string());
-    const UINT before = GetConsoleOutputCP(); // the texts are UTF-8
+    const UINT before = GetConsoleOutputCP();
     SetConsoleOutputCP(CP_UTF8);
     const int result = Run(words);
     std::fflush(stdout);

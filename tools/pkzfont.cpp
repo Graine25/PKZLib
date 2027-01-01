@@ -1,4 +1,3 @@
-// Takes fonts out of packages as a picture with a glyph map, and makes fonts for the game from such files.
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -137,7 +136,7 @@ int wmain(int argc, wchar_t** argv)
     std::vector<std::string> words;
     for (int i = 1; i < argc; ++i)
         words.push_back(fs::path(argv[i]).u8string());
-    const UINT before = GetConsoleOutputCP(); // the texts are UTF-8
+    const UINT before = GetConsoleOutputCP();
     SetConsoleOutputCP(CP_UTF8);
     const int result = Run(words);
     std::fflush(stdout);

@@ -26,7 +26,7 @@ namespace BUImage
 
     Image Load(const std::filesystem::path& path)
     {
-        const auto letters = path.u8string(); // of char8_t since C++20
+        const auto letters = path.u8string();
         const std::string name(letters.begin(), letters.end());
         std::ifstream file(path, std::ios::binary);
         if (!file)

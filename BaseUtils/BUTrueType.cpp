@@ -13,7 +13,6 @@ using BUTrueType::Font;
 using BUTrueType::Glyph;
 using BUTrueType::Point;
 
-// A table of the file. All numbers are big-endian.
 class Table
 {
 public:
@@ -70,8 +69,8 @@ Table MakeGlyph(const Glyph& glyph)
     size_t count = 0;
     for (const auto& outline : glyph.outlines)
         table.U16(static_cast<uint32_t>((count += outline.size()) - 1));
-    table.U16(0);                                   // no instructions
-    table.bytes.insert(table.bytes.end(), count, 1); // every point is a corner, with both distances in 16 bits
+    table.U16(0);
+    table.bytes.insert(table.bytes.end(), count, 1);
     for (const bool isX : {true, false})
     {
         int last = 0;
@@ -87,7 +86,6 @@ Table MakeGlyph(const Glyph& glyph)
     return table;
 }
 
-// Runs of letters whose glyphs follow each other too.
 Table MakeCharacterMap(const std::map<uint32_t, uint32_t>& glyphOf)
 {
     struct Run
@@ -109,7 +107,7 @@ Table MakeCharacterMap(const std::map<uint32_t, uint32_t>& glyphOf)
         power *= 2, ++log;
 
     Table table;
-    table.U16(0).U16(1).U16(3).U16(1).U32(12); // one map, for Windows with Unicode
+    table.U16(0).U16(1).U16(3).U16(1).U32(12);
     table.U16(4).U16(16 + 8 * count).U16(0).U16(2 * count);
     table.U16(2 * power).U16(log).U16(2 * (count - power));
     for (const Run& run : runs)
@@ -125,7 +123,7 @@ Table MakeCharacterMap(const std::map<uint32_t, uint32_t>& glyphOf)
 
 Table MakeNames(const std::u16string& name)
 {
-    std::u16string plain; // for PostScript, which only takes some letters
+    std::u16string plain;
     for (const char16_t c : name)
         if (c > u' ' && c < 0x7F && std::u16string(u"[](){}<>/%").find(c) == std::u16string::npos)
             plain += c;
@@ -146,11 +144,10 @@ Table MakeNames(const std::u16string& name)
     return table.Add(records).Add(text);
 }
 
-// Windows asks with these bits which scripts a font has.
 struct Scripts
 {
     uint32_t ranges[4] = {};
-    uint32_t pages = 1; // Latin 1
+    uint32_t pages = 1;
 };
 
 Scripts ScriptsOf(const std::map<uint32_t, uint32_t>& glyphOf)
@@ -166,10 +163,10 @@ Scripts ScriptsOf(const std::map<uint32_t, uint32_t>& glyphOf)
     {
         uint32_t letters[3], bit;
     };
-    static constexpr Page kPages[] = {{{0x104, 0x10C, 0x158}, 1},   // Ą, Č and Ř: Latin 2
-                                      {{0x410, 0x42F, 0x416}, 2},   // А, Я and Ж: Cyrillic
-                                      {{0x391, 0x3A9, 0x3A8}, 3},   // Α, Ω and Ψ: Greek
-                                      {{0x11E, 0x130, 0x15E}, 4}};  // Ğ, İ and Ş: Turkish
+    static constexpr Page kPages[] = {{{0x104, 0x10C, 0x158}, 1},  // Latin 2
+                                      {{0x410, 0x42F, 0x416}, 2},  // Cyrillic
+                                      {{0x391, 0x3A9, 0x3A8}, 3},  // Greek
+                                      {{0x11E, 0x130, 0x15E}, 4}};  // Turkish
     Scripts scripts;
     for (const Range& range : kRanges)
         if (const auto found = glyphOf.lower_bound(range.first); found != glyphOf.end() && found->first <= range.last)
@@ -191,7 +188,6 @@ uint32_t SumOf(const std::vector<uint8_t>& bytes)
 
 std::vector<uint8_t> BUTrueType::Write(const Font& font)
 {
-    // The first glyph stands for all letters that the font does not have.
     std::vector<Glyph> glyphs(1);
     const auto box = static_cast<int16_t>(font.unitsPerEm / 2), edge = static_cast<int16_t>(font.unitsPerEm / 16);
     const auto far = static_cast<int16_t>(box - edge);
@@ -230,7 +226,7 @@ std::vector<uint8_t> BUTrueType::Write(const Font& font)
     const uint32_t firstCode = glyphOf.empty() ? 0 : glyphOf.begin()->first;
     const uint32_t lastCode = glyphOf.empty() ? 0 : glyphOf.rbegin()->first;
 
-    std::map<std::string, Table> tables; // the file has them in the order of their names
+    std::map<std::string, Table> tables;
     tables["cmap"] = MakeCharacterMap(glyphOf);
     tables["glyf"] = outlines;
     tables["hmtx"] = widths;
@@ -245,7 +241,7 @@ std::vector<uint8_t> BUTrueType::Write(const Font& font)
     const int em = font.unitsPerEm;
     tables["OS/2"].U16(3).S16(static_cast<int>(sumOfWidths / count)).U16(400).U16(5).U16(0);
     for (const int size : {em * 2 / 3, em * 2 / 3, 0, em / 8, em * 2 / 3, em * 2 / 3, 0, em / 2, em / 20, em / 4})
-        tables["OS/2"].S16(size); // small letters above and below, and a line through
+        tables["OS/2"].S16(size);
     const Scripts scripts = ScriptsOf(glyphOf);
     tables["OS/2"].S16(0).Zeros(10);
     for (const uint32_t range : scripts.ranges)

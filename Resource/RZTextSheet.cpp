@@ -35,7 +35,6 @@ void WriteFile(const fs::path& path, const std::string& text)
         throw std::runtime_error("cannot write " + path.u8string());
 }
 
-// Calls a function with each line and its number.
 template <class Function>
 void ForEachLine(const std::string& file, Function&& function)
 {
@@ -72,7 +71,6 @@ void CheckUtf8(const std::string& text, size_t line)
     }
 }
 
-// The letters of the game have 16 bits.
 void CheckLetters(const std::string& text, size_t line)
 {
     const auto large = std::find_if(text.begin(), text.end(), [](char c) { return static_cast<uint8_t>(c) >= 0xF0; });
@@ -134,13 +132,11 @@ std::string Unescape(const std::string& text)
     return out;
 }
 
-// Letters with a meaning for the game: colors, sizes and places for values.
 bool IsCode(char16_t letter)
 {
     return letter >= 0xE000 && letter < 0xF900;
 }
 
-// The buttons, codes and places for numbers in a string, sorted. A translation needs the same ones.
 std::vector<std::u16string> CodesOf(const std::vector<std::string>& lines)
 {
     std::vector<std::u16string> codes;
@@ -203,18 +199,15 @@ std::string QuoteForToml(const std::string& utf8)
     return out + "\"";
 }
 
-// ---- Sheets for programs with tables ----
-
 constexpr const char* kSheetNote = "# Only the third column counts. Keep \\\\BUTTONS\\\\ and \\n and %d and the signs that "
                                    "look empty. Save as Unicode Text or as CSV UTF-8.";
 
-// The x is there so that no program takes the place for a number.
+// With an x, or Excel takes it for a number.
 std::string PlaceOf(const RZTextSheet::Row& row)
 {
     return "x" + Hex(row.crc) + "." + std::to_string(row.line);
 }
 
-// As programs with tables write a cell: one with a quote stands in quotes, and those inside are there twice.
 std::string MakeCell(const std::string& text)
 {
     if (text.find('"') == std::string::npos)
@@ -225,7 +218,6 @@ std::string MakeCell(const std::string& text)
     return cell + "\"";
 }
 
-// Gives UTF-8 whose lines end with \n. Excel saves "Unicode Text" as UTF-16 with a mark in front.
 std::string ReadEncoding(const std::string& file)
 {
     const bool isLittle = file.compare(0, 2, "\xFF\xFE") == 0, isBig = file.compare(0, 2, "\xFE\xFF") == 0;
@@ -251,7 +243,7 @@ std::string ReadEncoding(const std::string& file)
     return out;
 }
 
-// What Excel and LibreOffice leave of a text that they took for a formula, such as #NAME? or #N/A, in any language.
+// What Excel leaves of a text that it took for a formula, in any language.
 bool IsBroken(const std::string& text)
 {
     return text.rfind("Err:", 0) == 0 ||
@@ -259,7 +251,6 @@ bool IsBroken(const std::string& text)
             (text.back() == '!' || text.back() == '?' || text.find('/') != std::string::npos));
 }
 
-// Reads a cell in quotes and goes behind it.
 std::string ReadQuoted(const std::string& file, char separator, size_t& at, size_t& line)
 {
     constexpr const char* kHelp = ". Put the whole text into quotes, and write each one inside twice";
@@ -323,11 +314,8 @@ std::vector<Cells> ReadCells(const std::string& file)
     return rows;
 }
 
-// ---- Voices ----
-
-// In front of the sound of a voice stands for each language the place and the size of a block, counted from the end of
-// this list, and then the blocks. A block has the number of its lines, for each one the place of its letters, begin and
-// end in seconds, and then all letters.
+// A voice has the place and the size of a block for each language, then the blocks: the number of lines, for each one
+// the place of its letters, begin and end, and then all letters.
 constexpr size_t kLanguages = 5;
 constexpr size_t kPlaceSize = 8;
 constexpr size_t kListSize = kLanguages * kPlaceSize;
@@ -341,7 +329,6 @@ uint32_t ReadBig(const uint8_t* data)
     return uint32_t(data[0]) << 24 | uint32_t(data[1]) << 16 | uint32_t(data[2]) << 8 | data[3];
 }
 
-// Returns false when these bytes are no block.
 bool ReadBlock(const uint8_t* block, size_t size, std::vector<std::u16string>& lines)
 {
     const size_t count = size >= 4 ? ReadBig(block) : 0;
@@ -365,7 +352,6 @@ bool ReadBlock(const uint8_t* block, size_t size, std::vector<std::u16string>& l
     return true;
 }
 
-// The letters as they stand in the memory of the game.
 std::string BytesOf(const std::vector<std::u16string>& lines)
 {
     std::string bytes;
@@ -413,7 +399,7 @@ RZTextSheet RZTextSheet::Load(const fs::path& path)
 RZTextSheet RZTextSheet::Parse(const std::string& file)
 {
     RZTextSheet sheet;
-    std::vector<std::string> waiting; // notes for the next row
+    std::vector<std::string> waiting;
     ForEachLine(file, [&](const std::string& line, size_t number)
     {
         if (line.empty())
@@ -550,7 +536,7 @@ RZTextSheet::Texts RZTextSheet::GetTexts() const
     {
         std::vector<std::string>& lines = texts[row.crc];
         if (!row.line)
-            lines.clear(); // some strings are in two packages
+            lines.clear();
         lines.push_back(row.text);
     }
     return texts;
@@ -595,7 +581,7 @@ std::vector<std::string> RZTextSheet::Compare(const RZTextSheet& original) const
     for (const auto& [crc, lines] : mine)
         if (!others.count(crc))
             problems.push_back(Hex(crc) + " is no text of the original: " + Escape(lines.front()));
-    for (const Row& row : rows) // some strings are in two packages
+    for (const Row& row : rows)
         if (const auto& lines = mine.at(row.crc); row.line >= lines.size() || lines[row.line] != row.text)
             problems.push_back(Hex(row.crc) + " is there twice and not the same: " + Escape(row.text));
     return problems;
@@ -662,7 +648,6 @@ RZTextSheet::Import RZTextSheet::TakeSheet(const std::string& file)
         }
         known.insert(place);
         const Cells& cells = *found->second;
-        // Some programs leave out the last cells of a row when they are empty.
         if (cells.texts.size() <= textAt && !row.text.empty())
             Fail(cells.line, place + " has no translation");
         const std::string cell = cells.texts.size() > textAt ? cells.texts[textAt] : "";
@@ -684,7 +669,6 @@ RZTextSheet::Import RZTextSheet::TakeSheet(const std::string& file)
 
 RZTextSheet::Voices RZTextSheet::FindVoices(const fs::path& data, size_t* unknown) const
 {
-    // Some strings have the same letters in another number of lines, so a voice needs the one with its own lines.
     std::map<std::vector<std::u16string>, uint32_t> known;
     for (const auto& [crc, lines] : GetTexts())
     {
@@ -711,7 +695,6 @@ RZTextSheet::Voices RZTextSheet::FindVoices(const fs::path& data, size_t* unknow
         throw std::runtime_error("cannot open " + (data / "Streams.dat").u8string());
     constexpr size_t kStep = 64 << 20;
     std::vector<uint8_t> bytes(kStep + kLargestVoice);
-    // The steps overlap, so a voice at the end of one is whole in the next.
     for (size_t kept = 0; file;)
     {
         file.read(reinterpret_cast<char*>(bytes.data() + kept), static_cast<std::streamsize>(bytes.size() - kept));

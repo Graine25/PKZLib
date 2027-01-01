@@ -180,7 +180,7 @@ public:
         std::vector<uint8_t> bytes = Serialize();
         if (compress)
             bytes = BUCompress::Compress(bytes, options);
-        const auto name = filePath.u8string(); // of char8_t since C++20
+        const auto name = filePath.u8string();
         std::ofstream file(filePath, std::ios::binary);
         if (!file.is_open())
             throw std::runtime_error("Failed to open package file for writing: " + std::string(name.begin(), name.end()));
