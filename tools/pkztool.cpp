@@ -579,7 +579,7 @@ namespace
                      "  font <file> [name]                    dump the bitmap fonts' glyph tables\n"
                      "  font-atlas <file> <font> <out.png>    the font's atlas with every glyph box drawn\n"
                      "  hud <file> [name]                     dump the HUD window definitions\n"
-                     "  make <manifest> <out.pkz> [--paks <dir>]  author a package (see tools/pkztool_make.h)\n"
+                     "  make <manifest> <out.pkz> [--paks <dir>]...  author a package (see tools/pkztool_make.h)\n"
                      "  fields <file> [maxDepth] [filter]       dump fields using -g schema (e.g. -g SD-PC)\n"
                      "\n"
                      "Global flags (before command):\n"
@@ -641,10 +641,10 @@ int main(int argc, char** argv)
         }
         if (cmd == "make" && rest >= 2)
         {
-            std::string paks;
+            std::vector<std::string> paks;
             for (int k = i + 2; k + 1 < argc; ++k)
                 if (!std::strcmp(argv[k], "--paks"))
-                    paks = argv[k + 1];
+                    paks.push_back(argv[++k]);
             return pkztool::Make(argv[i], argv[i + 1], paks, gLittleEndian);
         }
         return Usage();

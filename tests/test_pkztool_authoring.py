@@ -200,9 +200,28 @@ def test_buttons(tool, directory):
             raise AssertionError(f"The sheet has no {wanted}")
 
 
+def test_folders(tool, directory):
+    for folder in ["recipes", "first folder", "second folder", "second folder/icons"]:
+        (directory / folder).mkdir()
+    write_flat(directory / "first folder" / "red.png", 64, 64, (200, 0, 0, 255))
+    write_flat(directory / "second folder" / "red.png", 32, 32, (0, 0, 200, 255))
+    write_flat(directory / "second folder" / "icons" / "1.png", 64, 64, (0, 200, 0, 255))
+    (directory / "recipes" / "folders.manifest").write_text(
+        "package 0x7A5 Folders\n"
+        "texture Color png red.png\n"
+        "texture Icons atlas 1 1 icons cell=32\n",
+        encoding="utf-8",
+    )
+    folders = ["--paks", "first folder", "--paks", "second folder"]
+    report = run_tool(tool, directory, "make", "recipes/folders.manifest", "folders.pkz", *folders)
+    for line in ["64x64", "32x32"]:  # the first folder wins, and the atlas is in the second
+        if line not in report:
+            raise AssertionError(f"No texture is {line}: {report}")
+
+
 def main(tool):
     with tempfile.TemporaryDirectory() as temporary:
-        for test in [test_pictures, test_texts, test_buttons]:
+        for test in [test_pictures, test_texts, test_buttons, test_folders]:
             directory = Path(temporary) / test.__name__
             directory.mkdir()
             test(tool, directory)

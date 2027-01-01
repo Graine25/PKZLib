@@ -160,7 +160,7 @@ pkztool make icons.manifest icons.pkz --paks path/to/Data
 ```
 
 One entry per line, `#` begins a comment. Files are looked for beside the manifest and then below `--paks`, and
-`.pak` also finds `.pkz`.
+`.pak` also finds `.pkz`. `--paks` can be there more than once.
 
 ```
 package 0x7EA Icons                      # number and name

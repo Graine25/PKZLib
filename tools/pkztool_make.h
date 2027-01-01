@@ -2,10 +2,12 @@
 
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <sstream>
 #include <optional>
 #include <string>
+#include <system_error>
 #include <vector>
 
 #include "../Package/PKPackageBuilder.h"
@@ -28,10 +30,11 @@ namespace pkztool
         return !p.empty() && (p[0] == '/' || p[0] == '\\' || (p.size() > 1 && p[1] == ':'));
     }
 
+    // Also true for a folder, such as that of an atlas.
     inline bool FileExists(const std::string& p)
     {
-        std::ifstream f(p, std::ios::binary);
-        return f.good();
+        std::error_code error;
+        return std::filesystem::exists(p, error);
     }
 
     inline std::string SiblingSpelling(const std::string& p)
@@ -47,7 +50,8 @@ namespace pkztool
         return std::string();
     }
 
-    inline std::string Resolve(const std::string& p, const std::string& manifestDir, const std::string& paksDir)
+    // The folders have a slash at the end.
+    inline std::string Resolve(const std::string& p, const std::string& manifestDir, const std::vector<std::string>& paksDirs)
     {
         if (IsAbsolute(p))
             return p;
@@ -58,8 +62,9 @@ namespace pkztool
                 continue;
             if (FileExists(manifestDir + name))
                 return manifestDir + name;
-            if (!paksDir.empty() && FileExists(paksDir + name))
-                return paksDir + name;
+            for (const std::string& paksDir : paksDirs)
+                if (FileExists(paksDir + name))
+                    return paksDir + name;
         }
         return manifestDir + p;
     }
@@ -187,15 +192,15 @@ namespace pkztool
         return w;
     }
 
-    inline int Make(const std::string& manifestPath, const std::string& outPath, const std::string& paksDirIn, bool littleEndian)
+    inline int Make(const std::string& manifestPath, const std::string& outPath, std::vector<std::string> paksDirs, bool littleEndian)
     {
         std::ifstream mf(manifestPath);
         if (!mf)
             throw std::runtime_error("cannot open " + manifestPath);
         const std::string dir = DirOf(manifestPath);
-        std::string paksDir = paksDirIn;
-        if (!paksDir.empty() && paksDir.back() != '/' && paksDir.back() != '\\')
-            paksDir += '/';
+        for (std::string& paksDir : paksDirs)
+            if (!paksDir.empty() && paksDir.back() != '/' && paksDir.back() != '\\')
+                paksDir += '/';
 
         PKPackageBuilder b;
         b.littleEndian = littleEndian;
@@ -211,7 +216,7 @@ namespace pkztool
         std::vector<StringFile> stringFiles;
         SourcePackages sources(littleEndian);
         std::optional<SuitShine> shine;
-        const auto find = [&](const std::string& path) { return Resolve(path, dir, paksDir); };
+        const auto find = [&](const std::string& path) { return Resolve(path, dir, paksDirs); };
         const auto number = [](const std::string& text) { return uint32_t(std::strtoul(text.c_str(), nullptr, 0)); };
         std::string line;
         int lineNo = 0;
@@ -274,7 +279,7 @@ namespace pkztool
                     else
                         table = t[i];
                 }
-                b.stringTables.push_back(LoadTranslation(Resolve(t[1], dir, paksDir), table, salt, languageMask));
+                b.stringTables.push_back(LoadTranslation(find(t[1]), table, salt, languageMask));
             }
             else if (t[0] == "texture" && t.size() >= 5 && t[2] == "from")
             {
@@ -285,7 +290,7 @@ namespace pkztool
             }
             else if (t[0] == "texture" && t.size() >= 4 && t[2] == "dds")
             {
-                std::ifstream f(Resolve(t[3], dir, paksDir), std::ios::binary);
+                std::ifstream f(find(t[3]), std::ios::binary);
                 if (!f)
                     throw std::runtime_error(where + "cannot open " + t[3]);
                 const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
